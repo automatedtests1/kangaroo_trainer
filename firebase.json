@@ -1,7 +1,7 @@
 {
   "hosting": {
     "public": ".",
-    "ignore": ["firebase.json", "firestore.rules", "README.md", "**/.*", "**/node_modules/**"],
+    "ignore": ["firebase.json", "firestore.rules", "README.md", ".firebaserc", ".git", ".git/**", "**/.*", "**/node_modules/**"],
     "cleanUrls": true
   },
   "firestore": { "rules": "firestore.rules" }
