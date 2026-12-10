@@ -138,7 +138,7 @@ Q('cnt','B',5,'Скільки існує трицифрових чисел із 
 /* ---------- СТАН ---------- */
 const XPB={3:10,4:15,5:25},SPD={3:20,4:30,5:45},LET='АБВГД';
 const TITLES=['Кенгуреня','Стрибунець','Скакун','Бігун','Спринтер','Мудрик','Чемпіон','Майстер Кенгуру'];
-const def=()=>({name:'',xp:0,best:0,done:{},wrong:[],mocks:[],grade:'ALL',plan:{},fixed:0});
+const def=()=>({share:false,name:'',xp:0,best:0,done:{},wrong:[],mocks:[],grade:'ALL',plan:{},fixed:0});
 let st=def();try{const j=JSON.parse(localStorage.getItem('kgua1'));if(j)st=Object.assign(def(),j)}catch(e){}
 const save=()=>{try{localStorage.setItem('kgua1',JSON.stringify(st))}catch(e){}};
 const lvOf=x=>Math.floor((1+Math.sqrt(1+x/12.5))/2),need=L=>50*L*(L-1);
@@ -148,7 +148,7 @@ const pool=()=>RAW.filter(q=>st.grade=='ALL'||q.lv==st.grade);
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 function head(){const L=lvOf(st.xp),a=need(L),b=need(L+1);$('#sLv').textContent='Рів. '+L+' · '+TITLES[Math.min(L-1,TITLES.length-1)];$('#sXp').textContent='⭐ '+st.xp+' XP';$('#sSt').textContent='🔥 '+ui.streak;$('#xpbar').style.width=Math.min(100,(st.xp-a)/(b-a)*100)+'%'}
 function toast(t){const d=document.createElement('div');d.textContent=t;d.setAttribute('style','position:fixed;left:50%;top:80px;transform:translateX(-50%);background:var(--xp);color:#fff;padding:10px 18px;border-radius:20px;font-weight:800;z-index:20;box-shadow:0 6px 20px #0004');document.body.appendChild(d);setTimeout(()=>d.remove(),1800)}
-function addXP(n){const L0=lvOf(st.xp);st.xp+=n;const L=lvOf(st.xp);if(L>L0)toast('🎉 Новий рівень! Рів. '+L+' — '+TITLES[Math.min(L-1,TITLES.length-1)]);save();head()}
+function addXP(n){const L0=lvOf(st.xp);st.xp+=n;const L=lvOf(st.xp);if(L>L0)toast('🎉 Новий рівень! Рів. '+L+' — '+TITLES[Math.min(L-1,TITLES.length-1)]);save();head();queueSync()}
 /* ---------- НАВІГАЦІЯ ---------- */
 const TABS=[['home','🏠 План'],['practice','🎯 Тренування'],['mock','📝 Пробний тест'],['tips','💡 Прийоми'],['review','🔁 Помилки'],['champ','🏆 Чемпіони'],['badges','🏅 Прогрес']];
 function nav(){$('#nav').innerHTML=TABS.map(t=>'<button data-v="'+t[0]+'" class="'+(ui.view==t[0]?'on':'')+'">'+t[1]+(t[0]=='review'&&st.wrong.length?' ('+st.wrong.length+')':'')+'</button>').join('')}
@@ -248,18 +248,37 @@ function vBadges(){const tot=Object.values(st.done).filter(d=>d.ok).length;const
  return '<div class="card"><h2>Твій прогрес 🏅</h2><p>Рівень <b>'+lvOf(st.xp)+'</b> · '+st.xp+' XP · розв’язано <b>'+tot+'/'+RAW.length+'</b> різних завдань · найкраща серія <b>'+st.best+'</b></p><div class="grid">'+B.map(b=>'<div class="badge '+(b[3]?'':'off')+'"><span>'+b[0]+'</span><div><b>'+b[1]+'</b><div class="muted">'+b[2]+'</div></div></div>').join('')+'</div></div><div class="card"><h3>Теми</h3>'+Object.keys(TOPICS).map(t=>{const s=topicStats(t);return '<div>'+TOPICS[t][0]+' '+TOPICS[t][1]+' <span class="muted">'+s.ok+'/'+s.n+'</span><div class="mini"><i style="width:'+(s.n?s.ok/s.n*100:0)+'%"></i></div></div>'}).join('')+'<p><button class="btn alt" data-act="reset">'+(ui.rs?'Точно скинути? Натисни ще раз':'Скинути весь прогрес')+'</button></p></div>'}
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+
+/* ---------- SHARED LEADERBOARD (Firestore REST) ---------- */
+const FB={key:'AIzaSyAE7PfaBohYjpaC1GfVNwY6b-h6-CmeKYE',pid:'kangaroo-trainer'};
+const FS='https://firestore.googleapis.com/v1/projects/'+FB.pid+'/databases/(default)/documents';
+function myId(){try{let p=localStorage.getItem('kg_pid');if(!p){p=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('p'+Date.now()+Math.random().toString(36).slice(2,10));localStorage.setItem('kg_pid',p)}return p}catch(e){return 'tmp'+Math.random().toString(36).slice(2,10)}}
+const bestMock=()=>st.mocks.length?Math.max.apply(null,st.mocks.map(m=>Math.round(m.score/m.max*100))):0;
+let syncT=null;function queueSync(){if(!st.share||!st.name)return;clearTimeout(syncT);syncT=setTimeout(syncMe,2500)}
+async function syncMe(){if(!st.share||!st.name)return;try{const f={name:{stringValue:st.name.slice(0,20)},xp:{integerValue:String(Math.min(100000,Math.max(0,st.xp)))},level:{integerValue:String(lvOf(st.xp))},mock:{integerValue:String(bestMock())},solved:{integerValue:String(Object.values(st.done).filter(d=>d.ok).length)},updated:{integerValue:String(Date.now())}};const r=await fetch(FS+'/champions/'+encodeURIComponent(myId())+'?key='+FB.key,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:f})});ui.synced=r.ok?Date.now():'err'}catch(e){ui.synced='err'}}
+async function loadBoard(){ui.lbBusy=true;try{const r=await fetch(FS+':runQuery?key='+FB.key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'champions'}],orderBy:[{field:{fieldPath:'xp'},direction:'DESCENDING'}],limit:20}})});if(!r.ok)throw 0;const j=await r.json();ui.lb={state:'ok',rows:j.filter(x=>x.document).map(x=>{const f=x.document.fields||{};const g=k=>f[k]?(+f[k].integerValue||0):0;return{id:x.document.name.split('/').pop(),name:f.name?f.name.stringValue:'?',xp:g('xp'),level:g('level')||1,mock:g('mock')}})}}catch(e){ui.lb={state:'err'}}ui.lbBusy=false;if(ui.view=='champ')render()}
+function boardCard(){
+ if(!ui.lb&&!ui.lbBusy){setTimeout(loadBoard,0)}
+ const me=myId();let body;
+ if(!ui.lb)body='<p class="muted">Завантаження таблиці…</p>';
+ else if(ui.lb.state=='err')body='<p class="muted">Таблицю не вдалося завантажити. Вона працює лише на сайті тренажера (не у вбудованому перегляді) та за наявності інтернету.</p>';
+ else if(!ui.lb.rows.length)body='<p class="muted">Поки що нікого немає. Увімкни прапорець і стань першим!</p>';
+ else body='<table style="width:100%;border-collapse:collapse">'+ui.lb.rows.map((r,i)=>'<tr style="border-bottom:1px dashed var(--line);'+(r.id==me?'background:var(--soft);font-weight:800':'')+'"><td style="padding:8px 4px;font-size:20px;width:36px">'+(['🥇','🥈','🥉'][i]||(i+1))+'</td><td>'+esc(r.name)+'<div class="muted">'+TITLES[Math.min(r.level-1,TITLES.length-1)]+(r.mock?' · тест '+r.mock+'%':'')+'</div></td><td style="text-align:right;color:var(--xp);font-weight:800">⭐ '+r.xp+'</td></tr>').join('')+'</table>';
+ return '<div class="card" style="border-color:var(--acc2)"><h3>🌍 Загальна таблиця чемпіонів</h3><label class="row" style="margin:6px 0"><input type="checkbox" id="pshare" '+(st.share?'checked':'')+' style="width:20px;height:20px"><span>Показувати мене в загальній таблиці</span></label><p class="muted" style="margin:.2em 0 .6em">Бачать лише псевдонім, рівень і XP. Вигадай псевдонім: не пиши прізвище.</p>'+(st.share&&!st.name?'<p class="muted" style="color:var(--bad)">Спершу введи псевдонім вище.</p>':'')+body+'<div class="row" style="margin-top:10px"><button class="btn alt" data-act="lbrefresh">🔄 Оновити таблицю</button>'+(ui.synced=='err'?'<span class="muted">Не вдалося зберегти результат.</span>':(ui.synced?'<span class="muted">✅ Твій результат збережено</span>':''))+'</div></div>'}
 function vChamp(){
  const L=lvOf(st.xp),idx=Math.min(L-1,TITLES.length-1),tot=Object.values(st.done).filter(d=>d.ok).length;
  const top=st.mocks.slice().sort((a,b)=>b.score-a.score).slice(0,5);
  const nextI=TITLES.findIndex((t,i)=>L<i+1),nx=nextI<0?null:need(nextI+1)-st.xp;
  const ladder=TITLES.map((t,i)=>{const r=L>=i+1;return '<div class="badge '+(r?'':'off')+'"><span>'+(i==TITLES.length-1?'👑':i>=5?'🏆':i>=3?'🥈':'🦘')+'</span><div><b>'+t+'</b><div class="muted">'+'Рів. '+(i+1)+' · '+need(i+1)+' XP'+(i==idx?' · '+'ти тут':'')+'</div></div></div>'}).join('');
+ const BOARD=boardCard();
  return '<div class="card" style="text-align:center"><div style="font-size:54px">'+(idx>=5?'🏆':'🦘')+'</div><h2 style="margin:.1em 0">'+(st.name?esc(st.name)+' — ':'')+TITLES[idx]+'</h2><p class="muted">'+'Рів. '+L+' · '+st.xp+' XP · '+(nx==null?'найвищий титул! 👑':'до наступного титулу: '+nx+' XP → '+TITLES[nextI])+'</p><div class="row" style="justify-content:center"><label class="muted">'+'Ім’я:'+' <input id="pname" value="'+esc(st.name||'')+'" maxlength="20" style="font:inherit;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink)"></label></div></div>'+
- '<div class="card"><h3>'+'Твої рекорди'+'</h3><div class="grid"><div class="topic" style="cursor:default"><span class="e">🔥</span><b>'+st.best+'</b><span class="muted">'+'найкраща серія'+'</span></div><div class="topic" style="cursor:default"><span class="e">✅</span><b>'+tot+' / '+RAW.length+'</b><span class="muted">'+'розв’язано завдань'+'</span></div><div class="topic" style="cursor:default"><span class="e">📝</span><b>'+(top.length?top[0].score+' / '+top[0].max:'—')+'</b><span class="muted">'+'найкращий пробний тест'+'</span></div><div class="topic" style="cursor:default"><span class="e">🛠️</span><b>'+st.fixed+'</b><span class="muted">'+'виправлено помилок'+'</span></div></div></div>'+
+ BOARD+'<div class="card"><h3>'+'Твої рекорди'+'</h3><div class="grid"><div class="topic" style="cursor:default"><span class="e">🔥</span><b>'+st.best+'</b><span class="muted">'+'найкраща серія'+'</span></div><div class="topic" style="cursor:default"><span class="e">✅</span><b>'+tot+' / '+RAW.length+'</b><span class="muted">'+'розв’язано завдань'+'</span></div><div class="topic" style="cursor:default"><span class="e">📝</span><b>'+(top.length?top[0].score+' / '+top[0].max:'—')+'</b><span class="muted">'+'найкращий пробний тест'+'</span></div><div class="topic" style="cursor:default"><span class="e">🛠️</span><b>'+st.fixed+'</b><span class="muted">'+'виправлено помилок'+'</span></div></div></div>'+
  '<div class="card"><h3>'+'🏅 Найкращі пробні тести'+'</h3>'+(top.length?'<table style="width:100%;border-collapse:collapse">'+top.map((m,i)=>'<tr style="border-bottom:1px dashed var(--line)"><td style="padding:8px 4px;font-size:22px">'+['🥇','🥈','🥉','4','5'][i]+'</td><td><b>'+m.score+' / '+m.max+'</b> <span class="muted">('+Math.round(m.score/m.max*100)+'%)</span></td><td class="muted">'+esc(m.name||'')+'</td><td class="muted" style="text-align:right">'+new Date(m.d).toLocaleDateString('uk-UA')+'</td></tr>').join('')+'</table>':'<p class="muted">'+'Ще немає жодного пробного тесту. Пройди один, щоб потрапити до таблиці чемпіонів!'+'</p><button class="btn" data-v="mock">'+'Пройти пробний тест'+'</button>')+'</div>'+
  '<div class="card"><h3>'+'🪜 Драбина титулів'+'</h3><div class="grid">'+ladder+'</div></div>'}
 function render(){nav();head();const v=ui.view;app.innerHTML=v=='home'?vHome():v=='practice'?vPractice():v=='play'?vPlay():v=='mock'?vMock():v=='tips'?vTips():v=='review'?vReview():v=='champ'?vChamp():vBadges();if(v=='mock'&&ui.m&&!ui.m.finished)tick()}
 /* ---------- ПОДІЇ ---------- */
 document.addEventListener('click',e=>{const t=e.target.closest('button,input');if(!t)return;const d=t.dataset;
+ if(t.id=='pshare'){st.share=t.checked;save();if(st.share){syncMe().then(()=>{ui.lb=null;if(ui.view=='champ')render()})}render();return}
  if(d.plan){st.plan[d.plan]=t.checked;save();render();return}
  if(d.v){go(d.v);return}
  if(d.grade){st.grade=d.grade;save();render();return}
@@ -271,6 +290,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,input');i
  if(d.mgo!=null){ui.m.i=+d.mgo;render();return}
  switch(d.act){
   case'fifty':{const s=ui.s,q=s.qs[s.i];if(s.picked!=null||s.hid.length)return;s.hid=shuf([0,1,2,3,4].filter(i=>i!=q.a)).slice(0,2);render();break}
+  case'lbrefresh':ui.lb=null;render();break;
   case'hnew':ui.hs=null;render();break;
   case'next':ui.s.i++;ui.s.picked=null;ui.s.hid=[];ui.s.t0=Date.now();render();break;
   case'again':startSession(ui.s.title,pick(()=>true,10));break;
@@ -281,7 +301,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,input');i
   case'mockreset':ui.m=null;render();break;
   case'fix':startSession('Виправлення помилок',st.wrong.map(i=>RAW[i]).filter(Boolean).slice(0,10));st.plan.rev=true;save();break;
   case'reset':if(ui.rs){ui.rs=false;st=def();ui.streak=0;save();render()}else{ui.rs=true;render()}break}});
-document.addEventListener('input',e=>{if(e.target.id=='pname'){st.name=e.target.value.slice(0,20);save()}});
+document.addEventListener('input',e=>{if(e.target.id=='pname'){st.name=e.target.value.slice(0,20);save();queueSync()}});
 document.addEventListener('keydown',e=>{const s=ui.s;if(ui.view!='play'||!s||s.i>=s.qs.length)return;const k=e.key.toUpperCase();
  const idx='АБВГД'.indexOf(k)>=0?'АБВГД'.indexOf(k):'12345'.indexOf(k)>=0?'12345'.indexOf(k):-1;
  if(s.picked==null&&k.length==1&&idx>=0)answer(idx);else if(s.picked!=null&&(e.key=='Enter'||e.key==' ')){e.preventDefault();s.i++;s.picked=null;s.hid=[];s.t0=Date.now();render()}});
