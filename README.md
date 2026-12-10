@@ -25,3 +25,23 @@ firebase deploy --only hosting,firestore:rules --project kangaroo-trainer
 
 ## Notes
 The tasks are new puzzles written in the style of past papers, not copies. The official tasks belong to the Kangourou sans Frontières association; past papers are in the archive at https://kangaroo.com.ua.
+
+
+## Tests
+
+```
+npm install
+npm test          # 100+ unit tests (jsdom, node:test) for both pages
+npm run test:e2e  # optional browser run (needs: npx playwright install chromium)
+```
+
+Unit tests cover the task bank integrity, levels/XP, state persistence, answering and streaks,
+mock-test scoring, rendering (incl. crash fallback) and the network code
+(timeouts, retries, offline, cached leaderboard, pending sync).
+
+## Weak connection handling
+
+* requests time out after 8 s and are retried with backoff (not on 4xx errors);
+* the last good leaderboard is cached and shown as "saved earlier" when offline;
+* a result that could not be sent stays pending and is sent when the connection returns;
+* `sw.js` caches the pages so the trainer opens even without internet (network-first).
