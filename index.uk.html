@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Тренажер «Кенгуру»</title>
+<meta name="claude:search" content="Інтерактивний тренажер до математичного конкурсу «Кенгуру» для 3–5 класів. Школяр розв’язує оригінальні завдання з варіантами відповідей у стилі «Кенгуру» за темами, отримує XP, рівні, серії та значки, проходить пробні тести з таймером і підрахунком балів та опрацьовує свої помилки. Яскравий дружній дизайн із кенгуру.">
+<style>
+:root{--bg:#fff8ec;--card:#fff;--ink:#2b2a33;--mute:#6d6a7a;--line:#eadfc9;--acc:#ff7a1a;--acc2:#2f6fed;--ok:#1f9d55;--bad:#d64545;--soft:#fff0d9;--xp:#7b3fe4}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1a22;--card:#27242f;--ink:#f3eff8;--mute:#aaa4b8;--line:#3b3748;--acc:#ff9340;--acc2:#6d9bff;--ok:#43c783;--bad:#ff7070;--soft:#352d28;--xp:#a98aff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}a{color:var(--acc2)}
+.wrap{max-width:860px;margin:0 auto;padding:12px 14px 80px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:10px 14px;position:sticky;top:6px;z-index:5}
+.logo{font-size:32px}.ttl{font-weight:800;font-size:18px;line-height:1.1}.ttl small{display:block;font-weight:500;color:var(--mute);font-size:12px}
+.lvl{margin-left:auto;text-align:right;min-width:170px;flex:1}
+.lvl b{color:var(--xp)}.bar{height:12px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--xp),var(--acc));border-radius:9px;transition:width .5s}
+.stats{display:flex;gap:8px;font-weight:700;font-size:14px;justify-content:flex-end;flex-wrap:wrap}
+.nav{display:flex;gap:6px;margin:12px 0;overflow-x:auto;padding-bottom:4px}
+.nav button{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:8px 12px;font-weight:700;white-space:nowrap}
+.nav button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+</style>
+<header class="top">
+ <div class="logo">🦘</div>
+ <div class="ttl">Тренажер «Кенгуру»<small>3–5 класи · підготовка за один день</small></div>
+ <div class="lvl"><div class="stats"><span id="sLv"></span><span id="sXp"></span><span id="sSt"></span></div><div class="bar"><i id="xpbar" style="width:0"></i></div></div>
+</header>
+<nav class="nav" id="nav"></nav>
+<main id="app"></main>
+</div>
+<style>
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+h2{margin:.2em 0 .5em;font-size:22px}h3{margin:.2em 0 .4em;font-size:17px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:12px;padding:10px 16px;font-weight:800}
+.btn.alt{background:var(--card);color:var(--ink);border:2px solid var(--line)}.btn.blue{background:var(--acc2)}
+.btn:disabled{opacity:.45;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.topic{border:2px solid var(--line);border-radius:14px;padding:12px;background:var(--soft);text-align:left;display:block;width:100%}
+.topic:hover{border-color:var(--acc)}.topic .e{font-size:26px}.topic b{display:block}
+.mini{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px}.mini i{display:block;height:100%;background:var(--ok)}
+.muted{color:var(--mute);font-size:14px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-block;border-radius:20px;padding:2px 10px;font-size:12px;font-weight:800;background:var(--soft);border:1px solid var(--line)}
+.p3{background:#d9f2e3;color:#14663a}.p4{background:#fff0c2;color:#7a5b00}.p5{background:#ffd9d9;color:#8f2020}
+.plan label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line)}.plan input{width:20px;height:20px;margin-top:2px}
+.plan label:last-child{border:0}
+</style>
+<script>
+/* ---------- ДАНІ: оригінальні завдання в стилі «Кенгуру» ---------- */
+const TOPICS={num:['🔢','Числа й обчислення'],logic:['🧠','Логіка'],geo:['📐','Фігури й геометрія'],time:['⏰','Час і календар'],pat:['🔁','Закономірності'],word:['📖','Текстові задачі'],cnt:['🎲','Комбінаторика й підрахунок']};
+function grid(n,cells){let s='<svg viewBox="0 0 '+(n*30+6)+' '+(n*30+6)+'" width="'+(n*30+6)+'" role="img" aria-label="сітка">';for(let y=0;y<n;y++)for(let x=0;x<n;x++){const on=cells.some(c=>c[0]==x&&c[1]==y);s+='<rect x="'+(3+x*30)+'" y="'+(3+y*30)+'" width="30" height="30" fill="'+(on?'#ff7a1a':'none')+'" stroke="currentColor" stroke-width="2"/>'}return s+'</svg>'}
+const SQD='<svg viewBox="0 0 126 126" width="126" role="img" aria-label="квадрат із двома діагоналями"><rect x="8" y="8" width="110" height="110" fill="none" stroke="currentColor" stroke-width="3"/><line x1="8" y1="8" x2="118" y2="118" stroke="currentColor" stroke-width="3"/><line x1="118" y1="8" x2="8" y2="118" stroke="currentColor" stroke-width="3"/></svg>';
+const RAW=[];
+function Q(t,lv,p,q,o,a,e,x){RAW.push({id:RAW.length,t,lv,p,q,o,a,e,x:x||''})}
+/* --- Малюк (3–4 класи) --- */
+Q('time','E',3,'Кенгуру починає писати слово КЕНГУРУ у середу. Він пише по одній літері на день. У який день він напише останню літеру?',['У понеділок','У вівторок','У середу','У четвер','У п’ятницю'],1,'У слові КЕНГУРУ 7 літер. Перша літера — у середу (день 1), сьома — через 6 днів: середа → четвер → п’ятниця → субота → неділя → понеділок → вівторок.');
+Q('num','E',3,'Чому дорівнює значення 2026 − 2 × 0 × 2 × 6 ?',['0','2026','2024','12','4'],1,'Будь-яке число, помножене на 0, дає 0, тож віднімаємо 0. Відповідь: 2026. Множення завжди виконуємо раніше за віднімання.');
+Q('word','E',3,'У павука 8 лапок, і на кожну потрібна одна шкарпетка. У нього вже є 4 шкарпетки. Скільки пар шкарпеток йому ще треба купити?',['1','2','3','4','5'],1,'Треба ще 8 − 4 = 4 шкарпетки. 4 шкарпетки — це 2 пари.');
+Q('word','E',3,'Тарас читає по 6 сторінок щодня. Скільки сторінок він прочитає за два тижні?',['42','48','72','84','90'],3,'Два тижні — це 14 днів. 14 × 6 = 84.');
+Q('word','E',3,'У зоопарку квиток для дорослого коштує 4 грн, а дитячий — на 1 грн дешевший. Скільки заплатять разом 2 дорослих і 3 дітей?',['14 грн','15 грн','16 грн','17 грн','18 грн'],3,'Дитячий квиток — 3 грн. 2 × 4 + 3 × 3 = 8 + 9 = 17.');
+Q('time','E',3,'Скільки хвилин минає від 3:45 до 5:10?',['75','80','85','90','95'],2,'Від 3:45 до 4:00 — 15 хв, від 4:00 до 5:00 — 60 хв, від 5:00 до 5:10 — 10 хв. 15 + 60 + 10 = 85.');
+Q('time','E',3,'Сьогодні четвер. Який день тижня був 10 днів тому?',['Субота','Неділя','Понеділок','Вівторок','Середа'],2,'Дні тижня повторюються кожні 7 днів. 10 = 7 + 3, тож відступаємо на 3 дні назад від четверга: середа, вівторок, понеділок.');
+Q('word','E',3,'У Марійки втричі більше наліпок, ніж у Лева. Разом у них 24 наліпки. Скільки наліпок у Марійки?',['6','12','16','18','20'],3,'У Лева 1 частина, у Марійки 3 частини, разом 4 частини. Одна частина: 24 ÷ 4 = 6. У Марійки 3 × 6 = 18.');
+Q('logic','E',3,'Анна вища за Богдана. Богдан вищий за Кирила. Данило нижчий за Кирила. Хто другий за зростом (від найвищого)?',['Анна','Богдан','Кирило','Данило','Неможливо визначити'],1,'Від найвищого: Анна, Богдан, Кирило, Данило. Другий — Богдан.');
+Q('cnt','E',3,'Скільки різних двоцифрових чисел можна записати цифрами 1, 3 і 5 (цифру можна використати двічі)?',['6','8','9','12','15'],2,'3 варіанти для цифри десятків × 3 варіанти для цифри одиниць = 9.');
+Q('geo','E',3,'У квадраті проведено обидві діагоналі. Скільки трикутників (будь-якого розміру) можна знайти на малюнку?',['4','6','8','10','12'],2,'4 малі трикутники + 4 великі, що складаються з двох малих = 8.',SQD);
+Q('geo','E',3,'Периметр квадрата дорівнює 36 см. Яка довжина однієї сторони?',['6 см','8 см','9 см','12 см','18 см'],2,'У квадрата 4 рівні сторони. 36 ÷ 4 = 9.');
+Q('pat','E',3,'Фігури 🔺 🔵 🟩 повторюються у такому порядку знову і знову. Яка фігура стоїть на 20-му місці?',['🔺','🔵','🟩','🔺 і 🔵','Не можна визначити'],1,'Візерунок складається з 3 фігур. 20 = 6 × 3 + 2, тож 20-та фігура — друга у візерунку: 🔵.');
+Q('word','E',3,'1 кілограм яблук коштує 20 грн. Скільки коштує 250 грамів?',['4 грн','5 грн','8 грн','10 грн','12 грн'],1,'250 г — це чверть кілограма. 20 ÷ 4 = 5.');
+Q('time','E',3,'Скільки секунд у 5 хвилинах?',['120','200','250','300','500'],3,'1 хвилина = 60 секунд. 5 × 60 = 300.');
+Q('num','E',3,'Яке число найбільше?',['3099','3909','3990','3919','3981'],2,'Усі починаються з 3. Порівнюємо сотні: 0, 9, 9, 9, 9. Потім десятки: 3909 → 0, 3990 → 9, 3919 → 1, 3981 → 8. Найбільше — 3990.');
+Q('num','E',3,'Яка сума цифр числа 2026?',['8','9','10','11','12'],2,'2 + 0 + 2 + 6 = 10.');
+Q('num','E',3,'Округліть 4678 до найближчої сотні.',['4600','4700','4680','4800','5000'],1,'Цифра десятків — 7 (5 або більше), тож сотні збільшуємо: 4600 → 4700.');
+Q('geo','E',3,'Скільки ребер має куб?',['6','8','10','12','16'],3,'4 ребра зверху + 4 знизу + 4 вертикальні = 12.');
+Q('time','E',3,'Якщо 10 грудня — четвер, то який день тижня 31 грудня того самого року?',['Вівторок','Середа','Четвер','П’ятниця','Субота'],2,'31 − 10 = 21 день = рівно 3 тижні, тож знову четвер.');
+Q('word','E',3,'У магазині олівець коштує 3 грн. Ганна купила 4 олівці й заплатила банкнотою у 20 грн. Скільки решти вона отримає?',['6 грн','7 грн','8 грн','9 грн','12 грн'],2,'4 × 3 = 12 грн. 20 − 12 = 8.');
+Q('num','E',3,'Чому дорівнює 100 − 99 + 98 − 97 + 96 − 95 ?',['3','4','5','6','7'],0,'Групуємо парами: (100 − 99) + (98 − 97) + (96 − 95) = 1 + 1 + 1 = 3.');
+Q('geo','E',3,'Довжина прямокутника 7 см, ширина 3 см. Який його периметр?',['10 см','20 см','21 см','24 см','30 см'],1,'Периметр = 2 × (7 + 3) = 20 см. (21 — це площа, класична пастка!)');
+Q('logic','E',3,'Четверо друзів бігли наввипередки. Анна фінішувала раніше за Богдана, але пізніше за Кирила. Данило фінішував одразу після Богдана. Хто фінішував останнім?',['Анна','Богдан','Кирило','Данило','Неможливо визначити'],3,'Порядок: Кирило, Анна, Богдан, Данило. Останній — Данило.');
+/* 4 бали */
+Q('word','E',4,'У саду є павуки (8 лапок) і пташки (2 лапки). Тварин усього 5, а лапок разом 22. Скільки павуків у саду?',['1','2','3','4','5'],1,'Пробуємо: 2 павуки + 3 пташки = 16 + 6 = 22 ✓. (Метод добору чудово працює у задачах про лапки.)');
+Q('num','E',4,'Яка найменша кількість монет (по 1, 2, 5, 10, 20, 50 копійок) потрібна, щоб заплатити рівно 88 копійок?',['4','5','6','7','8'],2,'Беремо найбільші монети спочатку: 50 + 20 + 10 + 5 + 2 + 1 = 88. Це 6 монет.');
+Q('num','E',4,'Сума чотирьох послідовних натуральних чисел дорівнює 98. Яке з них найбільше?',['23','24','25','26','27'],3,'Середина чотирьох чисел: 98 ÷ 4 = 24,5, тож це числа 23, 24, 25, 26. Найбільше — 26.');
+Q('time','E',4,'Фільм починається о 17:45 і триває 1 годину 50 хвилин. Коли він закінчиться?',['19:15','19:25','19:35','19:45','19:55'],2,'17:45 + 1 год = 18:45. Ще 50 хв: до 19:00 — 15 хв, залишається 35. Разом 19:35.');
+Q('word','E',4,'Тато на 30 років старший за сина. Через 5 років він буде рівно вчетверо старший за сина. Скільки років синові зараз?',['3','4','5','6','7'],2,'Пробуємо 5: синові 5, татові 35. Через 5 років: 10 і 40. 40 = 4 × 10 ✓.');
+Q('pat','E',4,'Яке число буде наступним? 1, 2, 4, 7, 11, ?',['14','15','16','17','18'],2,'Різниці зростають: +1, +2, +3, +4, тож далі +5. 11 + 5 = 16.');
+Q('geo','E',4,'Куб 3 × 3 × 3 складено з маленьких кубиків і пофарбовано зовні в червоний колір. Скільки маленьких кубиків мають рівно ОДНУ червону грань?',['1','6','8','12','24'],1,'Лише центральний кубик кожної великої грані має одну пофарбовану грань. Граней 6, тож відповідь 6.');
+Q('cnt','E',4,'Четверо друзів потискують руки кожному з інших рівно по одному разу. Скільки всього потисків рук?',['4','6','8','12','16'],1,'А–Б, А–В, А–Г, Б–В, Б–Г, В–Г = 6.');
+Q('word','E',4,'Два яблука і одна груша важать 500 г. Одне яблуко і одна груша важать 350 г. Скільки важить одне яблуко?',['100 г','125 г','150 г','175 г','200 г'],2,'Порівняємо два рядки: різниця — рівно одне яблуко. 500 − 350 = 150 г.');
+Q('time','E',4,'У місяці 30 днів, і він починається із суботи. Скільки всього субот і неділь у цьому місяці разом?',['8','9','10','11','12'],2,'Суботи: 1, 8, 15, 22, 29. Неділі: 2, 9, 16, 23, 30. Це 5 + 5 = 10.');
+Q('logic','E',4,'У шерензі кенгуру Кіра п’ята зліва і восьма справа. Скільки кенгуру в шерензі?',['11','12','13','14','15'],1,'5 + 8 = 13, але Кіру пораховано двічі. 13 − 1 = 12.');
+Q('word','E',4,'В автобусі 40 місць. На початку їде 35 пасажирів. На першій зупинці вийшли 12 і зайшли 7. На другій зупинці зайшли ще 9. Скільки місць вільні тепер?',['0','1','2','3','10'],1,'35 − 12 + 7 = 30. Потім 30 + 9 = 39 пасажирів. 40 − 39 = 1 вільне місце.');
+Q('cnt','E',4,'Ви підіймаєтеся сходами з 4 сходинок. За один крок можна піднятися на 1 або на 2 сходинки. Скількома різними способами можна дійти до верху?',['3','4','5','6','8'],2,'Способи для n сходинок = способи(n−1) + способи(n−2): 1, 2, 3, 5. Для 4 сходинок — 5 способів.');
+Q('word','E',4,'Мотузку довжиною 24 м розрізають на шматки по 3 м. Скільки розрізів потрібно зробити?',['3','6','7','8','9'],2,'24 ÷ 3 = 8 шматків, але розрізів на один менше, ніж шматків: 7.');
+/* 5 балів */
+Q('logic','E',5,'Анна каже: «Богдан бреше». Богдан каже: «Катя бреше». Катя каже: «Анна і Богдан обоє брешуть». Хто каже правду?',['Лише Анна','Лише Богдан','Лише Катя','Анна і Катя','Ніхто'],1,'Якщо Анна каже правду, то Богдан бреше, тож Катя каже правду, але Катя стверджує, що Анна бреше. Суперечність. Отже, Анна бреше → Богдан каже правду → Катя бреше. Лише Богдан.');
+Q('num','E',5,'Використайте кожну з цифр 1, 2, 3, 4 рівно по одному разу, щоб записати два двоцифрових числа. Який найбільший добуток можна отримати?',['1242','1292','1302','1312','1332'],3,'Великі цифри ставимо в розряд десятків, а меншу цифру одиниць даємо більшому числу десятків. Порівняємо 42 × 31 = 1302 і 41 × 32 = 1312. Найбільший — 1312.');
+Q('cnt','E',5,'Скільки квадратів УСІХ розмірів можна знайти на дошці 3 × 3?',['9','10','13','14','16'],3,'1×1: 9, 2×2: 4, 3×3: 1. Усього 14.',grid(3,[]));
+Q('logic','E',5,'У класі 20 учнів: 12 мають собаку, 9 мають кота, а 3 не мають жодної тварини. Скільки учнів мають і собаку, і кота?',['2','3','4','5','6'],2,'17 учнів мають принаймні одну тварину. 12 + 9 = 21 рахує тих, хто має обох, двічі. 21 − 17 = 4.');
+Q('word','E',5,'П’ять курей знесли 36 яєць. Перша знесла вдвічі більше, ніж кожна з решти чотирьох, а ті знесли порівну. Скільки яєць знесла перша курка?',['6','8','10','12','14'],3,'Кожна з решти знесла x. 2x + 4x = 6x = 36, тож x = 6, а перша знесла 12.');
+Q('word','E',5,'Равлик щодня підіймається на 3 м по стіні заввишки 10 м, а щоночі сповзає на 1 м. На який день він доповзе до верху?',['4-й день','5-й день','6-й день','7-й день','8-й день'],1,'За добу він просувається на 2 м. Після 4 діб (вранці) він на 8 м. На 5-й день піднімається до 11 м ≥ 10 м. Тож на верху він на 5-й день, ще до сповзання.');
+Q('pat','E',5,'Для одного квадрата з сірників потрібно 4 сірники. Для двох квадратів в ряд — 7, для трьох — 10. Скільки сірників потрібно для 10 квадратів в ряд?',['28','30','31','34','40'],2,'Кожен новий квадрат додає 3 сірники: 3n + 1. Для n = 10: 31.');
+Q('num','E',5,'Яка цифра може замінити *, щоб число 5*2 ділилося на 9?',['0','2','4','6','8'],1,'Число ділиться на 9, якщо на 9 ділиться сума його цифр. 5 + * + 2 = 7 + *. Тільки * = 2 дає 9.');
+Q('geo','E',3,'Яку частину великого квадрата зафарбовано помаранчевим?',['1/4','3/8','1/2','5/8','3/4'],1,'Усього 16 маленьких квадратиків, з них 6 помаранчевих. 6/16 = 3/8.',grid(4,[[0,0],[1,0],[1,1],[2,1],[2,2],[3,3]]));
+/* --- Школярик (5–6 класи) --- */
+Q('num','B',3,'Чому дорівнює 2026 − 202 − 20 − 2 ?',['1782','1802','1804','1822','1824'],1,'202 + 20 + 2 = 224. 2026 − 224 = 1802.');
+Q('num','B',3,'Який дріб найбільший?',['1/2','3/5','2/3','3/4','5/8'],3,'У вигляді десяткових: 0,5; 0,6; 0,67; 0,75; 0,625. Найбільший — 3/4.');
+Q('geo','B',3,'Площа прямокутника 48 см², а одна його сторона 6 см. Який його периметр?',['14 см','24 см','28 см','32 см','48 см'],2,'Інша сторона: 48 ÷ 6 = 8. Периметр = 2 × (6 + 8) = 28.');
+Q('num','B',3,'Чому дорівнює 25% від 80 плюс половина від 30?',['30','35','40','45','50'],1,'25% від 80 = 20. Половина від 30 = 15. 20 + 15 = 35.');
+Q('num','B',3,'Сума трьох послідовних непарних чисел дорівнює 51. Яке з них найбільше?',['17','19','21','23','25'],1,'Середнє: 51 ÷ 3 = 17. Числа: 15, 17, 19.');
+Q('time','B',3,'Потяг відправляється о 08:50 і прибуває об 11:15. Скільки триває поїздка?',['2 год 15 хв','2 год 25 хв','2 год 35 хв','3 год 05 хв','3 год 25 хв'],1,'Від 08:50 до 11:00 — 2 год 10 хв. Плюс 15 хв = 2 год 25 хв.');
+Q('cnt','B',3,'Скільки існує двоцифрових чисел із сумою цифр 5?',['4','5','6','7','8'],1,'14, 23, 32, 41, 50 → 5 чисел (не забудьте про 50!).');
+Q('num','B',3,'Яке найменше трицифрове число ділиться на 7?',['100','101','105','107','112'],2,'7 × 14 = 98, 7 × 15 = 105.');
+Q('geo','B',3,'Квадрат зі стороною 6 см розрізали на 4 рівні маленькі квадрати. Який периметр одного маленького квадрата?',['6 см','9 см','12 см','18 см','24 см'],2,'Сторона кожного маленького квадрата 3 см. Периметр = 4 × 3 = 12 см.');
+Q('geo','B',3,'Два кути трикутника дорівнюють 50° і 60°. Чому дорівнює третій кут?',['60°','70°','80°','90°','100°'],1,'Сума кутів трикутника 180°. 180 − 110 = 70.');
+Q('word','B',4,'Ручка і зошит коштують разом 11 грн. Зошит дорожчий за ручку на 7 грн. Скільки коштує зошит?',['7 грн','8 грн','9 грн','10 грн','11 грн'],2,'Ручка — 2 грн, зошит — 9 грн (2 + 9 = 11, а 9 − 2 = 7). Обережно з пасткою «4 грн за ручку»!');
+Q('num','B',4,'Середнє арифметичне 4 чисел дорівнює 12. Коли додали п’яте число, середнє стало 14. Яке п’яте число?',['14','18','20','22','26'],3,'Сума до: 4 × 12 = 48. Сума після: 5 × 14 = 70. П’яте число = 70 − 48 = 22.');
+Q('num','B',4,'Два дзвінки дзвенять разом о 12:00. Один дзвенить кожні 4 хвилини, інший — кожні 6 хвилин. Через скільки хвилин вони знову продзвенять разом?',['10','12','18','24','36'],1,'Шукаємо найменше число, що є і в таблиці множення на 4, і на 6: 12.');
+Q('geo','B',4,'Куб 4 × 4 × 4 пофарбували зовні й розрізали на 64 маленькі кубики. Скільки маленьких кубиків мають рівно ДВІ пофарбовані грані?',['8','16','24','32','48'],2,'Вони розташовані на 12 ребрах, по 2 на кожному (не кутові). 12 × 2 = 24.');
+Q('cnt','B',4,'У Марійки 3 спідниці, 4 кофтини і 2 капелюшки. Скільки різних комплектів (по одній речі кожного виду) вона може скласти?',['9','12','18','24','36'],3,'Множимо варіанти: 3 × 4 × 2 = 24.');
+Q('num','B',4,'Чому дорівнює 1 + 2 + 3 + … + 20 ?',['190','200','205','210','220'],3,'Пари 1 + 20, 2 + 19, … — це 10 пар по 21 = 210.');
+Q('word','B',4,'На фермі є кури й корови. Разом у них 20 голів і 56 ніг. Скільки корів на фермі?',['6','8','10','12','14'],1,'Якби всі 20 були курми: 40 ніг. Кожна корова додає 2 зайві ноги. 16 ÷ 2 = 8 корів.');
+Q('logic','B',4,'У шухляді лежать 5 червоних, 5 синіх і 5 чорних шкарпеток. У темряві скільки шкарпеток треба взяти, щоб ГАРАНТОВАНО отримати пару одного кольору?',['2','3','4','5','6'],2,'Із трьох шкарпеток може бути по одній кожного кольору. Четверта обов’язково збігається з однією з них.');
+Q('word','B',4,'Резервуар заповнено на 1/3. Після додавання 20 літрів він заповнений на 1/2. Скільки літрів вміщує повний резервуар?',['60','100','120','160','200'],2,'1/2 − 1/3 = 1/6 резервуара = 20 л. Увесь резервуар: 6 × 20 = 120 л.');
+Q('num','B',4,'Сума чотирьох різних натуральних чисел дорівнює 20. Яким найбільшим може бути найбільше з цих чисел?',['11','12','13','14','17'],3,'Інші три числа беремо найменшими: 1 + 2 + 3 = 6. Тоді найбільше = 20 − 6 = 14.');
+Q('word','B',5,'Тарас удвічі старший за Сашка. Шість років тому Тарас був утричі старший за Сашка. Скільки років Тарасові зараз?',['18','20','24','28','30'],2,'Пробуємо: Тарасові 24, Сашкові 12. Шість років тому: 18 і 6, а 18 = 3 × 6 ✓.');
+Q('cnt','B',5,'Скільки квадратів УСІХ розмірів є на дошці 4 × 4?',['16','20','25','30','36'],3,'1×1: 16, 2×2: 9, 3×3: 4, 4×4: 1. Усього 30.',grid(4,[]));
+Q('cnt','B',5,'Скільки натуральних чисел від 1 до 100 містять цифру 7 принаймні один раз?',['18','19','20','21','22'],1,'Цифра 7 в одиницях: 10 чисел. Цифра 7 у десятках (70–79): 10 чисел. Число 77 пораховано двічі → 19.');
+Q('num','B',5,'Яка остання цифра добутку 7 × 7 × 7 × 7 × 7 (п’ять сімок)?',['1','3','5','7','9'],3,'Остання цифра повторюється циклом: 7, 9, 3, 1, 7, … П’ята — це 7.');
+Q('cnt','B',5,'Скільки існує трицифрових чисел із сумою цифр 25?',['3','4','6','9','10'],2,'Найбільша сума цифр — 27, тож «нестачу» 2 розподіляємо: 997, 979, 799, 988, 898, 889 → 6.');
+Q('cnt','B',5,'Скільки існує трицифрових чисел із сумою цифр 3?',['4','5','6','7','10'],2,'102, 111, 120, 201, 210, 300 → 6.');
+/* ---------- СТАН ---------- */
+const XPB={3:10,4:15,5:25},SPD={3:20,4:30,5:45},LET='АБВГД';
+const TITLES=['Кенгуреня','Стрибунець','Скакун','Бігун','Спринтер','Мудрик','Чемпіон','Майстер Кенгуру'];
+const def=()=>({name:'',xp:0,best:0,done:{},wrong:[],mocks:[],grade:'ALL',plan:{},fixed:0});
+let st=def();try{const j=JSON.parse(localStorage.getItem('kgua1'));if(j)st=Object.assign(def(),j)}catch(e){}
+const save=()=>{try{localStorage.setItem('kgua1',JSON.stringify(st))}catch(e){}};
+const lvOf=x=>Math.floor((1+Math.sqrt(1+x/12.5))/2),need=L=>50*L*(L-1);
+let ui={view:'home',s:null,m:null,streak:0};
+const $=s=>document.querySelector(s),app=$('#app');
+const pool=()=>RAW.filter(q=>st.grade=='ALL'||q.lv==st.grade);
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function head(){const L=lvOf(st.xp),a=need(L),b=need(L+1);$('#sLv').textContent='Рів. '+L+' · '+TITLES[Math.min(L-1,TITLES.length-1)];$('#sXp').textContent='⭐ '+st.xp+' XP';$('#sSt').textContent='🔥 '+ui.streak;$('#xpbar').style.width=Math.min(100,(st.xp-a)/(b-a)*100)+'%'}
+function toast(t){const d=document.createElement('div');d.textContent=t;d.setAttribute('style','position:fixed;left:50%;top:80px;transform:translateX(-50%);background:var(--xp);color:#fff;padding:10px 18px;border-radius:20px;font-weight:800;z-index:20;box-shadow:0 6px 20px #0004');document.body.appendChild(d);setTimeout(()=>d.remove(),1800)}
+function addXP(n){const L0=lvOf(st.xp);st.xp+=n;const L=lvOf(st.xp);if(L>L0)toast('🎉 Новий рівень! Рів. '+L+' — '+TITLES[Math.min(L-1,TITLES.length-1)]);save();head()}
+/* ---------- НАВІГАЦІЯ ---------- */
+const TABS=[['home','🏠 План'],['practice','🎯 Тренування'],['mock','📝 Пробний тест'],['tips','💡 Прийоми'],['review','🔁 Помилки'],['champ','🏆 Чемпіони'],['badges','🏅 Прогрес']];
+function nav(){$('#nav').innerHTML=TABS.map(t=>'<button data-v="'+t[0]+'" class="'+(ui.view==t[0]?'on':'')+'">'+t[1]+(t[0]=='review'&&st.wrong.length?' ('+st.wrong.length+')':'')+'</button>').join('')}
+function go(v){ui.rs=false;ui.view=v;ui.s=null;render()}
+</script>
+<style>
+.q{font-size:19px;white-space:pre-line;margin:6px 0 10px}.qx{margin:6px 0;color:var(--ink)}
+.opts{display:grid;gap:8px;margin-top:10px}
+.opt{display:flex;gap:10px;align-items:center;text-align:left;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;font-size:17px;width:100%}
+.opt b{background:var(--soft);border-radius:8px;min-width:28px;text-align:center;padding:2px 0}
+.opt:hover:not(:disabled){border-color:var(--acc2)}.opt.sel{border-color:var(--acc2);background:var(--soft)}
+.opt.ok{border-color:var(--ok);background:#1f9d5522}.opt.no{border-color:var(--bad);background:#d6454522}.opt.hid{opacity:.25;text-decoration:line-through}
+.fb{margin-top:12px;padding:12px;border-radius:12px;background:var(--soft)}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:6px;margin:10px 0}
+.pal button{border:2px solid var(--line);border-radius:8px;background:var(--card);padding:6px 0;font-weight:700}.pal .a{background:var(--acc2);color:#fff;border-color:var(--acc2)}.pal .c{outline:3px solid var(--acc)}
+.big{font-size:44px;font-weight:900;color:var(--xp)}
+details{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0}summary{cursor:pointer;font-weight:700}
+.badge{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;border:2px solid var(--line)}.badge.off{opacity:.4;filter:grayscale(1)}.badge span{font-size:28px}
+ul.t{padding-left:20px;margin:6px 0}ul.t li{margin:5px 0}
+</style>
+<script>
+/* ---------- ЕКРАНИ ---------- */
+function gradeSel(){return '<div class="row"><span class="muted">Рівень:</span>'+[['E','Малюк (3–4 класи)'],['B','Школярик (5–6 класи)'],['ALL','Усе разом']].map(g=>'<button class="btn '+(st.grade==g[0]?'':'alt')+'" data-grade="'+g[0]+'">'+g[1]+'</button>').join('')+'</div>'}
+function topicStats(t){const p=pool().filter(q=>q.t==t);const ok=p.filter(q=>st.done[q.id]&&st.done[q.id].ok).length;return{n:p.length,ok}}
+function homeQ(){if(!ui.hs){const q=pick(()=>true,1)[0];ui.hs={title:'Питання',qs:[q],i:0,right:0,gain:0,picked:null,hid:[],t0:Date.now(),streak:ui.streak}}return ui.hs}
+function homeCard(){const s=homeQ(),q=s.qs[0];let h='<div class="card" style="border-color:var(--acc2)"><div class="row"><span class="chip">🎯 Спробуй одразу</span><span class="chip p'+q.p+'">'+q.p+' бали · '+XPB[q.p]+' XP</span><span class="chip">'+TOPICS[q.t][0]+' '+TOPICS[q.t][1]+'</span></div><div class="q">'+q.q+'</div>'+(q.x?'<div class="qx">'+q.x+'</div>':'')+'<div class="opts">';
+ q.o.forEach((o,i)=>{let c='opt';if(s.picked!=null){if(i==q.a)c+=' ok';else if(i==s.picked)c+=' no'}h+='<button class="'+c+'" data-hans="'+i+'" '+(s.picked!=null?'disabled':'')+'><b>'+LET[i]+'</b><span>'+o+'</span></button>'});
+ h+='</div>';if(s.picked!=null){const ok=s.picked==q.a;h+='<div class="fb"><b>'+(ok?'✅ Правильно! '+s.last:'❌ Цього разу ні. Правильна відповідь — '+LET[q.a]+'.')+'</b><p style="margin:.5em 0 0">'+q.e+'</p></div><div class="row" style="margin-top:12px"><button class="btn" data-act="hnew">Ще питання →</button><button class="btn alt" data-v="practice">До тренувань</button></div>'}
+ return h+'</div>'}
+function vHome(){
+ const steps=[['tips','Прочитай сторінку «Прийоми» (10 хв) — саме там ховається найбільше балів.'],['warm','Розминка: один раунд «Розминка (3 бали)».'],['drill','Потренуй 3 найслабші теми (по одному раунду на кожну).'],['quick','Швидкий пробний тест (12 завдань, 30 хв).'],['rev','Виправ свої помилки на сторінці «Помилки».'],['full','Повний пробний тест (24 завдання, 75 хв) — а потім відпочивай і лягай спати раніше! 😴']];
+ const done=steps.filter(s=>st.plan[s[0]]).length;
+ return homeCard()+'<div class="card"><h2>Вітаю, майбутній Кенгуру! 🦘</h2><p>У завданнях «Кенгуру» треба обрати одну з <b>п’яти відповідей (А–Д)</b>. Завдання коштують <b>3, 4 або 5 балів</b>, <b>калькулятор заборонений</b>, а неправильна відповідь забирає ¼ балів за завдання. Завдання тут — <b>нові, мої власні, але в стилі</b> минулих паперів «Кенгуру». За кожну правильну відповідь ти отримуєш <b>XP</b>.</p>'+gradeSel()+'</div>'+
+ '<div class="card" style="border-color:var(--acc)"><h3>📣 Інформація з kangaroo.com.ua</h3><ul class="t"><li><b>Всеукраїнський етап — 11–13 грудня 2026 року</b>, <b>он-лайн</b>, для учнів 2–6 класів. Кожен клас отримує своє завдання.</li><li>Взяти участь можна навіть без попередньої реєстрації. Підготуй тихе місце та аркуш паперу для малюнків і записів.</li><li>Торік сертифікат за відмінний результат давали від приблизно <b>83 балів (3 клас), 72 (4 клас), 78 (5 клас)</b> за шкалою того року: це лише орієнтир; уважно прочитай правила на початку свого завдання.</li><li>Усі минулі завдання, відповіді та критерії є в <a href="https://kangaroo.com.ua/index.php?r=pages/view&alias=archive" target="_blank" rel="noopener">офіційному архіві задач</a> (перший етап — «Перший етап», обери свій клас). Після тренажера розв’яжи одне-два справжні завдання.</li></ul><p class="muted">Завдання конкурсу належать Міжнародній асоціації «Кенгуру без кордонів», тому тренажер використовує нові завдання, написані в такому ж стилі, а не копії.</p></div>'+
+ '<div class="card plan"><h2>Твій план на 1 день <span class="chip">'+done+'/'+steps.length+'</span></h2>'+steps.map(s=>'<label><input type="checkbox" data-plan="'+s[0]+'" '+(st.plan[s[0]]?'checked':'')+'><span>'+s[1]+'</span></label>').join('')+'</div>'+
+ '<div class="card"><h3>⭐ Як працює XP</h3><ul class="t"><li>Правильна відповідь: <b>10 XP</b> (3 бали), <b>15 XP</b> (4 бали), <b>25 XP</b> (5 балів).</li><li><b>Бонус за серію:</b> +2 XP за кожну правильну відповідь підряд (максимум +10).</li><li><b>Бонус за швидкість:</b> +5 XP, якщо відповів швидко.</li><li>Виправлення старої помилки: <b>+5 XP</b>. Повторно розв’язане завдання дає половину XP.</li><li>Підказка <b>50:50</b> зменшує XP вдвічі — але це ж тренування, тож користуйся нею, якщо застряг!</li><li>Пробний тест: XP = зароблені бали × 3 + 20 за завершення.</li></ul></div>'+
+ '<div class="card"><h3>📄 Ще справжні минулі завдання</h3><p class="muted">Розв’яжи одне-два з таймером після цього тренажера.</p><ul class="t"><li><a href="https://kangaroo.com.ua/index.php?r=pages/view&alias=archive" target="_blank" rel="noopener">Український архів «Кенгуру» (kangaroo.com.ua)</a></li><li><a href="https://www.matematica.pt/en/useful/kangaroo-questions.php" target="_blank" rel="noopener">Міжнародні завдання 2009 — донині з розв’язаннями (Écolier = 3–4 класи, Benjamin = 5–6)</a></li><li><a href="https://www.matematica.pt/en/docs/kangaroo/enunciados/2025/2025_Ecolier.pdf" target="_blank" rel="noopener">Écolier 2025 (PDF)</a></li></ul></div>'}
+function vPractice(){
+ const cards=Object.keys(TOPICS).map(t=>{const s=topicStats(t);return '<button class="topic" data-topic="'+t+'"><span class="e">'+TOPICS[t][0]+'</span><b>'+TOPICS[t][1]+'</b><span class="muted">розв’язано '+s.ok+' з '+s.n+'</span><div class="mini"><i style="width:'+(s.n?s.ok/s.n*100:0)+'%"></i></div></button>'}).join('');
+ return '<div class="card"><h2>Тренування 🎯</h2>'+gradeSel()+'<p class="muted">У кожному раунді до 10 завдань. Спочатку йдуть нові й ті, де були помилки.</p></div>'+
+ '<div class="card"><h3>Швидкий старт</h3><div class="row"><button class="btn" data-mode="warm">🌱 Розминка (3 бали)</button><button class="btn blue" data-mode="mixed">🎲 Мікс</button><button class="btn" data-mode="hard">🔥 Виклик (5 балів)</button></div></div>'+
+ '<div class="card"><h3>За темами</h3><div class="grid">'+cards+'</div></div>'}
+function startSession(title,qs,key){if(!qs.length){toast('Тут поки порожньо!');return}ui.s={title,qs,i:0,right:0,gain:0,picked:null,hid:[],t0:Date.now(),streak:0,key};ui.view='play';render()}
+function pick(filter,n){let p=pool().filter(filter);const seen=q=>st.done[q.id];const w=p.filter(q=>st.wrong.includes(q.id)),nw=p.filter(q=>!seen(q)),rest=p.filter(q=>seen(q)&&!st.wrong.includes(q.id));return shuf(w).concat(shuf(nw),shuf(rest)).slice(0,n)}
+function vPlay(){
+ const s=ui.s;if(s.i>=s.qs.length){const pct=Math.round(s.right/s.qs.length*100);
+  return '<div class="card" style="text-align:center"><div class="big">+'+s.gain+' XP</div><h2>'+(pct>=80?'Чудово! 🏆':pct>=50?'Гарні стрибки! 🦘':'Так тримати! 💪')+'</h2><p>Правильно: '+s.right+' з '+s.qs.length+' ('+pct+'%). Помилки збережено на сторінці «Помилки».</p><div class="row" style="justify-content:center"><button class="btn" data-act="again">Ще раунд</button><button class="btn alt" data-v="review">До помилок</button><button class="btn alt" data-v="practice">Назад</button></div></div>'}
+ const q=s.qs[s.i];
+ let h='<div class="card"><div class="row"><span class="chip">'+s.title+' · '+(s.i+1)+'/'+s.qs.length+'</span><span class="chip p'+q.p+'">'+q.p+' бали · '+XPB[q.p]+' XP</span><span class="chip">'+TOPICS[q.t][0]+' '+TOPICS[q.t][1]+'</span></div><div class="q">'+q.q+'</div>'+(q.x?'<div class="qx">'+q.x+'</div>':'')+'<div class="opts">';
+ q.o.forEach((o,i)=>{let c='opt';if(s.hid.includes(i))c+=' hid';if(s.picked!=null){if(i==q.a)c+=' ok';else if(i==s.picked)c+=' no'}h+='<button class="'+c+'" data-ans="'+i+'" '+(s.picked!=null||s.hid.includes(i)?'disabled':'')+'><b>'+LET[i]+'</b><span>'+o+'</span></button>'});
+ h+='</div>';
+ if(s.picked==null)h+='<div class="row" style="margin-top:12px"><button class="btn alt" data-act="fifty" '+(s.hid.length?'disabled':'')+'>✂️ 50:50 (половина XP)</button><span class="muted">Підказка: працюють і клавіші А–Д або 1–5.</span></div>';
+ else{const ok=s.picked==q.a;h+='<div class="fb"><b>'+(ok?'✅ Правильно! '+s.last:'❌ Цього разу ні. Правильна відповідь — '+LET[q.a]+'.')+'</b><p style="margin:.5em 0 0">'+q.e+'</p></div><div style="margin-top:12px"><button class="btn" data-act="next">'+(s.i+1<s.qs.length?'Далі →':'Завершити ✔')+'</button></div>'}
+ return h+'</div>'}
+function answer(i,sx){const s=sx||ui.s,q=s.qs[s.i];if(s.picked!=null||s.hid.includes(i))return;s.picked=i;const ok=i==q.a,d=st.done[q.id]||{ok:false,n:0},secs=(Date.now()-s.t0)/1000;
+ if(ok){let x=XPB[q.p];if(d.ok)x=Math.round(x/2);if(s.hid.length)x=Math.round(x/2);const sb=Math.min(s.streak,5)*2;x+=sb;let tag='';if(secs<SPD[q.p]&&!s.hid.length){x+=5;tag=' ⚡'}
+  let extra='';if(st.wrong.includes(q.id)){x+=5;st.fixed++;st.wrong=st.wrong.filter(z=>z!=q.id);extra=' (+5 за виправлену помилку)'}
+  s.streak++;s.right++;s.gain+=x;s.last='+'+x+' XP'+tag+extra+(sb?' 🔥×'+s.streak:'');ui.streak=Math.max(ui.streak,s.streak);st.best=Math.max(st.best,s.streak);addXP(x)}
+ else{s.streak=0;if(!st.wrong.includes(q.id))st.wrong.push(q.id)}
+ st.done[q.id]={ok:ok||d.ok,n:d.n+1};save();nav();render()}
+function vMock(){
+ const m=ui.m;
+ if(!m){
+  const best=st.mocks.length?Math.max.apply(null,st.mocks.map(x=>x.score)):null;
+  return '<div class="card"><h2>Пробний тест 📝</h2><p>Підрахунок у стилі «Кенгуру»: <b>правильна</b> відповідь = +3/+4/+5 балів, <b>неправильна</b> = −¼ балів за завдання, <b>без відповіді</b> = 0. Початкові бали та кількість завдань різняться залежно від країни і року, тож це тренувальна шкала. Спершу розв’язуй легкі, а до складних повертайся наприкінці.</p>'+gradeSel()+'<div class="row" style="margin-top:12px"><button class="btn" data-act="mock12">⚡ Швидкий: 12 завдань · 30 хв</button><button class="btn blue" data-act="mock24">🏁 Повний: 24 завдання · 75 хв</button></div>'+(best!=null?'<p class="muted">Найкращий результат: <b>'+best+'</b> · пройдено тестів: '+st.mocks.length+'</p>':'')+'<p class="muted">Якщо завдань у рівні замало, тест бере найближчу за балами категорію. Спершу потренуйся, а тест роби без підказок.</p></div>'}
+ if(m.finished)return vMockRes();
+ const q=m.qs[m.i],ans=m.ans;
+ let h='<div class="card"><div class="row"><span class="chip">Завдання '+(m.i+1)+'/'+m.qs.length+'</span><span class="chip p'+q.p+'">'+q.p+' бали</span><span class="chip" style="margin-left:auto">⏱ <span id="tm"></span></span></div><div class="q">'+q.q+'</div>'+(q.x?'<div class="qx">'+q.x+'</div>':'')+'<div class="opts">';
+ q.o.forEach((o,i)=>{h+='<button class="opt '+(ans[m.i]===i?'sel':'')+'" data-mans="'+i+'"><b>'+LET[i]+'</b><span>'+o+'</span></button>'});
+ h+='</div><div class="row" style="margin-top:12px"><button class="btn alt" data-act="mprev" '+(m.i==0?'disabled':'')+'>← Назад</button><button class="btn alt" data-act="mclear">Прибрати відповідь</button><button class="btn alt" data-act="mnext" '+(m.i==m.qs.length-1?'disabled':'')+'>Далі →</button></div></div><div class="card"><div class="pal">'+m.qs.map((z,i)=>'<button data-mgo="'+i+'" class="'+(ans[i]!=null?'a ':'')+(i==m.i?'c':'')+'">'+(i+1)+'</button>').join('')+'</div>'+(m.ask?'<b>Завершити тест і побачити результат?</b> <span class="muted">Без відповіді: '+(m.qs.length-Object.keys(ans).length)+'</span><div class="row" style="margin-top:8px"><button class="btn" data-act="mfinish2">Так, завершити</button><button class="btn alt" data-act="mcancel">Продовжити тест</button></div>':'<button class="btn" data-act="mfinish">Завершити тест ✔ (відповіді: '+Object.keys(ans).length+'/'+m.qs.length+')</button>')+'</div>';
+ return h}
+function buildMock(n){let p=pool(),per=n/3,qs=[];[3,4,5].forEach(pt=>{let a=shuf(p.filter(q=>q.p==pt));if(a.length<per){a=a.concat(shuf(p.filter(q=>q.p!=pt&&Math.abs(q.p-pt)==1&&!a.includes(q))))}qs=qs.concat(a.slice(0,per))});
+ const mins=n==24?75:30;ui.m={qs,ans:{},i:0,end:Date.now()+mins*60000,mins,finished:false};tick();render()}
+let timer=null;function tick(){clearInterval(timer);timer=setInterval(()=>{const m=ui.m;if(!m||m.finished){clearInterval(timer);return}const r=Math.max(0,m.end-Date.now()),e=$('#tm');if(e)e.textContent=Math.floor(r/60000)+':'+String(Math.floor(r/1000)%60).padStart(2,'0');if(r<=0){finishMock()}},500)}
+function finishMock(){const m=ui.m;if(!m||m.finished)return;clearInterval(timer);m.finished=true;let sc=m.qs.length==24?24:12,ok=0,bad=0;m.qs.forEach((q,i)=>{const a=m.ans[i];if(a==null)return;if(a==q.a){sc+=q.p;ok++}else{sc-=q.p/4;bad++;if(!st.wrong.includes(q.id))st.wrong.push(q.id)}});
+ const max=m.qs.reduce((a,q)=>a+q.p,0)+(m.qs.length==24?24:12);m.res={sc,ok,bad,max};const xp=Math.max(0,Math.round(sc))*3+20;m.res.xp=xp;st.mocks.push({score:sc,max,d:Date.now(),name:st.name||''});m.qs.forEach((q,i)=>{if(m.ans[i]==q.a){const d=st.done[q.id]||{n:0};st.done[q.id]={ok:true,n:d.n+1}}});st.plan[m.qs.length==24?'full':'quick']=true;addXP(xp);save();nav();render()}
+function vMockRes(){const m=ui.m,r=m.res;return '<div class="card" style="text-align:center"><div class="big">'+r.sc+' / '+r.max+'</div><h2>'+(r.sc/r.max>=.75?'Чемпіон «Кенгуру»! 🏆':r.sc/r.max>=.5?'Сильний результат! 🦘':'Гарна розминка! 💪')+'</h2><p>✅ правильно: '+r.ok+' · ❌ неправильно: '+r.bad+' · ⬜ без відповіді: '+(m.qs.length-r.ok-r.bad)+' · <b>+'+r.xp+' XP</b></p><div class="row" style="justify-content:center"><button class="btn" data-act="mockreset">Новий тест</button><button class="btn alt" data-v="review">Помилки</button></div></div><div class="card"><h3>Відповіді</h3>'+m.qs.map((q,i)=>{const a=m.ans[i],ok=a==q.a;return '<details><summary>'+(a==null?'⬜':ok?'✅':'❌')+' №'+(i+1)+' · '+q.p+' бали — твоя відповідь: '+(a==null?'—':LET[a])+', правильна: '+LET[q.a]+'</summary><div class="q" style="font-size:16px">'+q.q+'</div>'+(q.x?'<div class="qx">'+q.x+'</div>':'')+'<p>'+q.e+'</p></details>'}).join('')+'</div>'}
+function vTips(){st.plan.tips=true;save();return '<div class="card"><h2>Стратегія на конкурсі 🧭</h2><ul class="t"><li><b>Спершу легке.</b> Розв’яжи всі завдання по 3 бали, потім по 4, потім по 5. Не застрягай: познач і йди далі.</li><li><b>Читай двічі</b> і підкресли головне слово питання: «на скільки <i>більше</i>», «яке <i>не</i>», «<i>щонайменше</i>».</li><li><b>Математика вгадування:</b> неправильна відповідь коштує ¼ балів. Чисте вгадування серед 5 варіантів — це «нуль на нуль»; але якщо ти <b>викреслив хоча б 1–2 варіанти</b>, вгадувати вигідно.</li><li><b>Перевіряй відповіді.</b> Підстав кожен із 5 варіантів в умову. Часто це швидше за рівняння.</li><li><b>Малюй.</b> Роби схеми, таблиці, календарі, числові промені. Малюнок рятує від пасток.</li><li><b>Стеж за одиницями</b> (см і м, хвилини і години) і за тим, що питають (сторона, периметр чи площа).</li><li><b>Останні 5 хвилин:</b> переконайся, що всі відповіді правильно перенесені в бланк чи на екран.</li></ul></div>'+
+ '<div class="card"><h2>Картки-прийоми 🃏</h2><div class="grid">'+[
+ ['⏰ Календар і годинник','Дні повторюються кожні <b>7</b>: працюй із залишками. Через 10 днів = через 3 дні. Хвилини: спершу дійди до цілої години.'],
+ ['🪜 Стовпчики й проміжки','Шматки й розрізи: <b>розрізів = шматків − 1</b>. Стовпи й проміжки: стовпів = проміжків + 1. Людина в черзі: зліва + справа − 1.'],
+ ['⚖️ Порівняй два рядки','Якщо два твердження відрізняються однією річчю, різниця сум — це і є ця річ. (2Я+Г) − (Я+Г) = Я.'],
+ ['🐔 Голови й ноги','Уяви, що всі — з меншою кількістю ніг, а кожна заміна додає зайві ноги. Або розумний добір.'],
+ ['🔢 Послідовні числа','Сума n послідовних чисел ÷ n = середнє число. 1+2+…+n = n(n+1)/2 → парувати перше з останнім.'],
+ ['✖️ Рахуємо вибори','Незалежні вибори множаться: 3 кофтини × 4 спідниці = 12. Потисків рук серед n людей = n(n−1)/2.'],
+ ['🟦 Квадрати на сітці','1×1 + 2×2 + 3×3 … квадрати: на 3×3 → 9+4+1 = 14; на 4×4 → 16+9+4+1 = 30.'],
+ ['🎲 Суми цифр','Ділиться на 3 або 9 ⇔ сума цифр ділиться на 3 або 9. Останні цифри степенів повторюються циклом.'],
+ ['🧠 Логічні задачі','Припусти, що одне твердження правдиве, і йди за ланцюжком. Суперечність означає, що припущення хибне.'],
+ ['🧊 Пофарбовані кубики','Кути: 3 грані. Ребра (не кути): 2 грані. Центри граней: 1 грань. Всередині: 0 граней.'],
+ ['🔁 Закономірності','Запиши різниці між членами. Якщо вони зростають на 1, додавай щоразу на 1 більше. Для циклів фігур — залишок від ділення на довжину циклу.'],
+ ['➗ Частини й відношення','«У 3 рази більше» = 3 частини проти 1. Загальна кількість ÷ кількість частин = одна частина.']
+ ].map(c=>'<div class="topic" style="cursor:default"><b>'+c[0]+'</b><span class="muted" style="color:var(--ink)">'+c[1]+'</span></div>').join('')+'</div></div>'}
+function vReview(){const w=st.wrong.map(i=>RAW[i]).filter(Boolean);
+ return '<div class="card"><h2>Помилки 🔁</h2><p>'+(w.length?'Тобі треба виправити <b>'+w.length+'</b> завдань. Розв’яжи кожне правильно, щоб прибрати його зі списку й отримати <b>+5 бонусних XP</b>.':'Поки що помилок немає. Чудово! Іди тренуватися й повертайся.')+'</p>'+(w.length?'<button class="btn" data-act="fix">Виправити помилки</button>':'')+'</div>'+(w.length?'<div class="card">'+w.slice(0,20).map(q=>'<details><summary>'+TOPICS[q.t][0]+' '+q.q.slice(0,70)+(q.q.length>70?'…':'')+'</summary><p>'+q.e+'</p></details>').join('')+'</div>':'')}
+function vBadges(){const tot=Object.values(st.done).filter(d=>d.ok).length;const topM=Object.keys(TOPICS).some(t=>{const p=RAW.filter(q=>q.t==t),k=p.filter(q=>st.done[q.id]&&st.done[q.id].ok).length;return p.length>=4&&k/p.length>=.8});
+ const B=[['🌱','Перший стрибок','Розв’яжи 1 завдання',tot>=1],['🐾','Десять стрибків','Розв’яжи 10 різних завдань',tot>=10],['🔥','Гаряча серія','5 правильних підряд',st.best>=5],['⚡','Блискавка','10 правильних підряд',st.best>=10],['🧩','Майстер теми','Розв’яжи 80% будь-якої теми',topM],['📝','Тест пройдено','Заверши пробний тест',st.mocks.length>=1],['🛠️','Виправляч помилок','Виправ 5 помилок',st.fixed>=5],['🚀','Рівень 5','Досягни 5-го рівня',lvOf(st.xp)>=5],['🏆','Половина банку','Розв’яжи '+Math.round(RAW.length/2)+' різних завдань',tot>=RAW.length/2]];
+ return '<div class="card"><h2>Твій прогрес 🏅</h2><p>Рівень <b>'+lvOf(st.xp)+'</b> · '+st.xp+' XP · розв’язано <b>'+tot+'/'+RAW.length+'</b> різних завдань · найкраща серія <b>'+st.best+'</b></p><div class="grid">'+B.map(b=>'<div class="badge '+(b[3]?'':'off')+'"><span>'+b[0]+'</span><div><b>'+b[1]+'</b><div class="muted">'+b[2]+'</div></div></div>').join('')+'</div></div><div class="card"><h3>Теми</h3>'+Object.keys(TOPICS).map(t=>{const s=topicStats(t);return '<div>'+TOPICS[t][0]+' '+TOPICS[t][1]+' <span class="muted">'+s.ok+'/'+s.n+'</span><div class="mini"><i style="width:'+(s.n?s.ok/s.n*100:0)+'%"></i></div></div>'}).join('')+'<p><button class="btn alt" data-act="reset">'+(ui.rs?'Точно скинути? Натисни ще раз':'Скинути весь прогрес')+'</button></p></div>'}
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function vChamp(){
+ const L=lvOf(st.xp),idx=Math.min(L-1,TITLES.length-1),tot=Object.values(st.done).filter(d=>d.ok).length;
+ const top=st.mocks.slice().sort((a,b)=>b.score-a.score).slice(0,5);
+ const nextI=TITLES.findIndex((t,i)=>L<i+1),nx=nextI<0?null:need(nextI+1)-st.xp;
+ const ladder=TITLES.map((t,i)=>{const r=L>=i+1;return '<div class="badge '+(r?'':'off')+'"><span>'+(i==TITLES.length-1?'👑':i>=5?'🏆':i>=3?'🥈':'🦘')+'</span><div><b>'+t+'</b><div class="muted">'+'Рів. '+(i+1)+' · '+need(i+1)+' XP'+(i==idx?' · '+'ти тут':'')+'</div></div></div>'}).join('');
+ return '<div class="card" style="text-align:center"><div style="font-size:54px">'+(idx>=5?'🏆':'🦘')+'</div><h2 style="margin:.1em 0">'+(st.name?esc(st.name)+' — ':'')+TITLES[idx]+'</h2><p class="muted">'+'Рів. '+L+' · '+st.xp+' XP · '+(nx==null?'найвищий титул! 👑':'до наступного титулу: '+nx+' XP → '+TITLES[nextI])+'</p><div class="row" style="justify-content:center"><label class="muted">'+'Ім’я:'+' <input id="pname" value="'+esc(st.name||'')+'" maxlength="20" style="font:inherit;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink)"></label></div></div>'+
+ '<div class="card"><h3>'+'Твої рекорди'+'</h3><div class="grid"><div class="topic" style="cursor:default"><span class="e">🔥</span><b>'+st.best+'</b><span class="muted">'+'найкраща серія'+'</span></div><div class="topic" style="cursor:default"><span class="e">✅</span><b>'+tot+' / '+RAW.length+'</b><span class="muted">'+'розв’язано завдань'+'</span></div><div class="topic" style="cursor:default"><span class="e">📝</span><b>'+(top.length?top[0].score+' / '+top[0].max:'—')+'</b><span class="muted">'+'найкращий пробний тест'+'</span></div><div class="topic" style="cursor:default"><span class="e">🛠️</span><b>'+st.fixed+'</b><span class="muted">'+'виправлено помилок'+'</span></div></div></div>'+
+ '<div class="card"><h3>'+'🏅 Найкращі пробні тести'+'</h3>'+(top.length?'<table style="width:100%;border-collapse:collapse">'+top.map((m,i)=>'<tr style="border-bottom:1px dashed var(--line)"><td style="padding:8px 4px;font-size:22px">'+['🥇','🥈','🥉','4','5'][i]+'</td><td><b>'+m.score+' / '+m.max+'</b> <span class="muted">('+Math.round(m.score/m.max*100)+'%)</span></td><td class="muted">'+esc(m.name||'')+'</td><td class="muted" style="text-align:right">'+new Date(m.d).toLocaleDateString('uk-UA')+'</td></tr>').join('')+'</table>':'<p class="muted">'+'Ще немає жодного пробного тесту. Пройди один, щоб потрапити до таблиці чемпіонів!'+'</p><button class="btn" data-v="mock">'+'Пройти пробний тест'+'</button>')+'</div>'+
+ '<div class="card"><h3>'+'🪜 Драбина титулів'+'</h3><div class="grid">'+ladder+'</div></div>'}
+function render(){nav();head();const v=ui.view;app.innerHTML=v=='home'?vHome():v=='practice'?vPractice():v=='play'?vPlay():v=='mock'?vMock():v=='tips'?vTips():v=='review'?vReview():v=='champ'?vChamp():vBadges();if(v=='mock'&&ui.m&&!ui.m.finished)tick()}
+/* ---------- ПОДІЇ ---------- */
+document.addEventListener('click',e=>{const t=e.target.closest('button,input');if(!t)return;const d=t.dataset;
+ if(d.plan){st.plan[d.plan]=t.checked;save();render();return}
+ if(d.v){go(d.v);return}
+ if(d.grade){st.grade=d.grade;save();render();return}
+ if(d.topic){startSession(TOPICS[d.topic][1],pick(q=>q.t==d.topic,10));st.plan.drill=true;save();return}
+ if(d.mode){if(d.mode=='warm'){startSession('Розминка',pick(q=>q.p==3,10));st.plan.warm=true}else if(d.mode=='hard')startSession('Виклик',pick(q=>q.p==5,10));else startSession('Мікс',pick(q=>true,10));save();return}
+ if(d.ans!=null){answer(+d.ans);return}
+ if(d.hans!=null){answer(+d.hans,homeQ());return}
+ if(d.mans!=null){ui.m.ans[ui.m.i]=+d.mans;render();return}
+ if(d.mgo!=null){ui.m.i=+d.mgo;render();return}
+ switch(d.act){
+  case'fifty':{const s=ui.s,q=s.qs[s.i];if(s.picked!=null||s.hid.length)return;s.hid=shuf([0,1,2,3,4].filter(i=>i!=q.a)).slice(0,2);render();break}
+  case'hnew':ui.hs=null;render();break;
+  case'next':ui.s.i++;ui.s.picked=null;ui.s.hid=[];ui.s.t0=Date.now();render();break;
+  case'again':startSession(ui.s.title,pick(()=>true,10));break;
+  case'mock12':buildMock(12);break;case'mock24':buildMock(24);break;
+  case'mprev':ui.m.i--;render();break;case'mnext':ui.m.i++;render();break;
+  case'mclear':delete ui.m.ans[ui.m.i];render();break;
+  case'mfinish':ui.m.ask=true;render();break;case'mfinish2':finishMock();break;case'mcancel':ui.m.ask=false;render();break;
+  case'mockreset':ui.m=null;render();break;
+  case'fix':startSession('Виправлення помилок',st.wrong.map(i=>RAW[i]).filter(Boolean).slice(0,10));st.plan.rev=true;save();break;
+  case'reset':if(ui.rs){ui.rs=false;st=def();ui.streak=0;save();render()}else{ui.rs=true;render()}break}});
+document.addEventListener('input',e=>{if(e.target.id=='pname'){st.name=e.target.value.slice(0,20);save()}});
+document.addEventListener('keydown',e=>{const s=ui.s;if(ui.view!='play'||!s||s.i>=s.qs.length)return;const k=e.key.toUpperCase();
+ const idx='АБВГД'.indexOf(k)>=0?'АБВГД'.indexOf(k):'12345'.indexOf(k)>=0?'12345'.indexOf(k):-1;
+ if(s.picked==null&&k.length==1&&idx>=0)answer(idx);else if(s.picked!=null&&(e.key=='Enter'||e.key==' ')){e.preventDefault();s.i++;s.picked=null;s.hid=[];s.t0=Date.now();render()}});
+render();
+</script>
+</body>
+</html>

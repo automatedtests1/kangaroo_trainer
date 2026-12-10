@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kangaroo Math Trainer</title>
+<meta name="claude:search" content="An interactive practice game for the Math Kangaroo (Kenguru) contest for grades 3 to 5. Kids solve original Kangaroo-style multiple-choice puzzles by topic, earn XP, levels, streaks and badges, take timed mock tests with Kangaroo scoring, and review their mistakes. Bright, friendly design with a kangaroo theme.">
+<style>
+:root{--bg:#fff8ec;--card:#fff;--ink:#2b2a33;--mute:#6d6a7a;--line:#eadfc9;--acc:#ff7a1a;--acc2:#2f6fed;--ok:#1f9d55;--bad:#d64545;--soft:#fff0d9;--xp:#7b3fe4}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1a22;--card:#27242f;--ink:#f3eff8;--mute:#aaa4b8;--line:#3b3748;--acc:#ff9340;--acc2:#6d9bff;--ok:#43c783;--bad:#ff7070;--soft:#352d28;--xp:#a98aff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}a{color:var(--acc2)}
+.wrap{max-width:860px;margin:0 auto;padding:12px 14px 80px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:10px 14px;position:sticky;top:6px;z-index:5}
+.logo{font-size:32px}.ttl{font-weight:800;font-size:18px;line-height:1.1}.ttl small{display:block;font-weight:500;color:var(--mute);font-size:12px}
+.lvl{margin-left:auto;text-align:right;min-width:170px;flex:1}
+.lvl b{color:var(--xp)}.bar{height:12px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--xp),var(--acc));border-radius:9px;transition:width .5s}
+.stats{display:flex;gap:8px;font-weight:700;font-size:14px;justify-content:flex-end;flex-wrap:wrap}
+.nav{display:flex;gap:6px;margin:12px 0;overflow-x:auto;padding-bottom:4px}
+.nav button{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:8px 12px;font-weight:700;white-space:nowrap}
+.nav button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+</style>
+<header class="top">
+ <div class="logo">🦘</div>
+ <div class="ttl">Kangaroo Math Trainer<small>Grades 3–5 · 1-day boot camp</small></div>
+ <div class="lvl"><div class="stats"><span id="sLv"></span><span id="sXp"></span><span id="sSt"></span></div><div class="bar"><i id="xpbar" style="width:0"></i></div></div>
+</header>
+<nav class="nav" id="nav"></nav>
+<main id="app"></main>
+</div>
+<style>
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+h2{margin:.2em 0 .5em;font-size:22px}h3{margin:.2em 0 .4em;font-size:17px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:12px;padding:10px 16px;font-weight:800}
+.btn.alt{background:var(--card);color:var(--ink);border:2px solid var(--line)}.btn.blue{background:var(--acc2)}
+.btn:disabled{opacity:.45;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.topic{border:2px solid var(--line);border-radius:14px;padding:12px;background:var(--soft);text-align:left;display:block;width:100%}
+.topic:hover{border-color:var(--acc)}.topic .e{font-size:26px}.topic b{display:block}
+.mini{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px}.mini i{display:block;height:100%;background:var(--ok)}
+.muted{color:var(--mute);font-size:14px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-block;border-radius:20px;padding:2px 10px;font-size:12px;font-weight:800;background:var(--soft);border:1px solid var(--line)}
+.p3{background:#d9f2e3;color:#14663a}.p4{background:#fff0c2;color:#7a5b00}.p5{background:#ffd9d9;color:#8f2020}
+.plan label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line)}.plan input{width:20px;height:20px;margin-top:2px}
+.plan label:last-child{border:0}
+</style>
+<script>
+/* ---------- DATA: original Kangaroo-style tasks ---------- */
+const TOPICS={num:['🔢','Numbers & arithmetic'],logic:['🧠','Logic & reasoning'],geo:['📐','Shapes & geometry'],time:['⏰','Time & calendar'],pat:['🔁','Patterns & sequences'],word:['📖','Word problems'],cnt:['🎲','Counting & combos']};
+function grid(n,cells){let s='<svg viewBox="0 0 '+(n*30+6)+' '+(n*30+6)+'" width="'+(n*30+6)+'" role="img" aria-label="grid">';for(let y=0;y<n;y++)for(let x=0;x<n;x++){const on=cells.some(c=>c[0]==x&&c[1]==y);s+='<rect x="'+(3+x*30)+'" y="'+(3+y*30)+'" width="30" height="30" fill="'+(on?'#ff7a1a':'none')+'" stroke="currentColor" stroke-width="2"/>'}return s+'</svg>'}
+const SQD='<svg viewBox="0 0 126 126" width="126" role="img" aria-label="square with both diagonals"><rect x="8" y="8" width="110" height="110" fill="none" stroke="currentColor" stroke-width="3"/><line x1="8" y1="8" x2="118" y2="118" stroke="currentColor" stroke-width="3"/><line x1="118" y1="8" x2="8" y2="118" stroke="currentColor" stroke-width="3"/></svg>';
+const RAW=[];
+function Q(t,lv,p,q,o,a,e,x){RAW.push({id:RAW.length,t,lv,p,q,o,a,e,x:x||''})}
+/* --- Ecolier level (grades 3-4) --- */
+Q('time','E',3,'Kanga starts painting the word KANGAROO on a Wednesday. He paints one letter each day. On which day does he paint the last letter?',['Monday','Tuesday','Wednesday','Thursday','Friday'],2,'KANGAROO has 8 letters. Day 1 is Wednesday, so day 8 is exactly one week later: Wednesday again.');
+Q('num','E',3,'What is the value of 2026 − 2 × 0 × 2 × 6 ?',['0','2026','2024','12','4'],1,'Anything times 0 is 0, so you subtract 0. The answer stays 2026. Always do × before −.');
+Q('word','E',3,'A spider has 8 legs and needs one sock for each leg. It already has 4 socks. How many pairs of socks must it still buy?',['1','2','3','4','5'],1,'It needs 8 − 4 = 4 more socks. 4 socks make 2 pairs.');
+Q('word','E',3,'Tom reads 6 pages every day. How many pages does he read in two weeks?',['42','48','72','84','90'],3,'Two weeks = 14 days. 14 × 6 = 84.');
+Q('word','E',3,'At the zoo an adult ticket costs 4 coins. A child ticket is 1 coin cheaper. How much do 2 adults and 3 children pay together?',['14','15','16','17','18'],3,'Child ticket = 3 coins. 2 × 4 + 3 × 3 = 8 + 9 = 17.');
+Q('time','E',3,'How many minutes pass from 3:45 to 5:10?',['75','80','85','90','95'],2,'3:45 → 4:00 is 15 min, 4:00 → 5:00 is 60 min, 5:00 → 5:10 is 10 min. 15+60+10 = 85.');
+Q('time','E',3,'Today is Thursday. What day of the week was it 10 days ago?',['Saturday','Sunday','Monday','Tuesday','Wednesday'],2,'Days repeat every 7. 10 = 7 + 3, so go back 3 days from Thursday: Wednesday, Tuesday, Monday.');
+Q('word','E',3,'Mia has 3 times as many stickers as Leo. Together they have 24 stickers. How many does Mia have?',['6','12','16','18','20'],3,'Leo = 1 part, Mia = 3 parts, together 4 parts. One part = 24 ÷ 4 = 6. Mia has 3 × 6 = 18.');
+Q('logic','E',3,'Anna is taller than Bo. Bo is taller than Cy. Dan is shorter than Cy. Who is the second tallest?',['Anna','Bo','Cy','Dan','We cannot tell'],1,'Order from tallest: Anna, Bo, Cy, Dan. The second tallest is Bo.');
+Q('cnt','E',3,'How many different two-digit numbers can you write using only the digits 1, 3 and 5 (a digit may be used twice)?',['6','8','9','12','15'],2,'3 choices for the tens digit × 3 choices for the ones digit = 9.');
+Q('geo','E',3,'Both diagonals are drawn in a square. How many triangles can you find in the picture (of any size)?',['4','6','8','10','12'],2,'4 small triangles + 4 big triangles made of two small ones = 8.',SQD);
+Q('geo','E',3,'A square has a perimeter of 36 cm. How long is one side?',['6 cm','8 cm','9 cm','12 cm','18 cm'],2,'A square has 4 equal sides. 36 ÷ 4 = 9.');
+Q('pat','E',3,'The shapes 🔺 🔵 🟩 repeat again and again in this order. Which shape is number 20?',['🔺','🔵','🟩','🔺 and 🔵','Cannot tell'],1,'The pattern has length 3. 20 = 6 × 3 + 2, so shape 20 is the 2nd shape of the pattern: 🔵.');
+Q('word','E',3,'One kilogram of apples costs 20 coins. How much do 250 grams cost?',['4','5','8','10','12'],1,'250 g is a quarter of 1 kg. 20 ÷ 4 = 5.');
+Q('time','E',3,'How many seconds are there in 5 minutes?',['120','200','250','300','500'],3,'1 minute = 60 seconds. 5 × 60 = 300.');
+Q('num','E',3,'Which number is the biggest?',['3099','3909','3990','3919','3981'],2,'All start with 3. Compare hundreds: 0, 9, 9, 9, 9. Then tens: 3909→0, 3990→9, 3919→1, 3981→8. 3990 wins.');
+Q('num','E',3,'What is the sum of the digits of the number 2026?',['8','9','10','11','12'],2,'2 + 0 + 2 + 6 = 10.');
+Q('num','E',3,'Round 4678 to the nearest hundred.',['4600','4700','4680','4800','5000'],1,'The tens digit is 7 (5 or more), so round the hundreds up: 4600 → 4700.');
+Q('geo','E',3,'How many edges does a cube have?',['6','8','10','12','16'],3,'4 edges on top + 4 on the bottom + 4 going up = 12.');
+Q('time','E',3,'If 10 December is a Thursday, what day of the week is 31 December of the same year?',['Tuesday','Wednesday','Thursday','Friday','Saturday'],2,'31 − 10 = 21 days = exactly 3 weeks later, so it is Thursday again.');
+Q('word','E',3,'A shop sells a pencil for 3 coins. Ana buys 4 pencils and pays with a 20-coin note. How much change does she get?',['6','7','8','9','12'],2,'4 × 3 = 12 coins. 20 − 12 = 8.');
+Q('num','E',3,'What is 100 − 99 + 98 − 97 + 96 − 95 ?',['3','4','5','6','7'],0,'Group in pairs: (100−99)+(98−97)+(96−95) = 1 + 1 + 1 = 3.');
+Q('geo','E',3,'A rectangle is 7 cm long and 3 cm wide. What is its perimeter?',['10 cm','20 cm','21 cm','24 cm','30 cm'],1,'Perimeter = 2 × (7 + 3) = 20 cm. (21 is the area, a classic trap!)');
+Q('logic','E',3,'Four friends run a race. Ann finished before Bob but after Cy. Dan finished right after Bob. Who finished last?',['Ann','Bob','Cy','Dan','We cannot tell'],3,'Order: Cy, Ann, Bob, Dan. Dan is last.');
+/* 4 points */
+Q('word','E',4,'In a garden there are spiders (8 legs) and birds (2 legs). There are 5 animals and 22 legs in total. How many spiders are there?',['1','2','3','4','5'],1,'Try values. 2 spiders + 3 birds = 16 + 6 = 22 ✓. (Guess-and-check works great for legs puzzles.)');
+Q('num','E',4,'What is the smallest number of coins (1, 2, 5, 10, 20, 50 cents) needed to pay exactly 88 cents?',['4','5','6','7','8'],2,'Take the biggest coins first: 50 + 20 + 10 + 5 + 2 + 1 = 88. That is 6 coins.');
+Q('num','E',4,'Four consecutive whole numbers add up to 98. What is the largest of them?',['23','24','25','26','27'],3,'The middle of the four numbers is 98 ÷ 4 = 24.5, so they are 23, 24, 25, 26. Largest = 26.');
+Q('time','E',4,'A film starts at 17:45 and lasts 1 hour 50 minutes. When does it end?',['19:15','19:25','19:35','19:45','19:55'],2,'17:45 + 1 h = 18:45. +50 min → 18:45 → 19:00 is 15 min, plus 35 more = 19:35.');
+Q('word','E',4,'A father is 30 years older than his son. In 5 years he will be exactly 4 times as old as his son. How old is the son now?',['3','4','5','6','7'],2,'Try 5: son 5, dad 35. In 5 years: 10 and 40. 40 = 4 × 10 ✓.');
+Q('pat','E',4,'What number comes next? 1, 2, 4, 7, 11, ?',['14','15','16','17','18'],2,'The gaps grow: +1, +2, +3, +4, so next is +5. 11 + 5 = 16.');
+Q('geo','E',4,'A 3 × 3 × 3 cube is made of small cubes and painted red on the outside. How many small cubes have exactly ONE red face?',['1','6','8','12','24'],1,'Only the centre cube of each big face has one painted face. A cube has 6 faces, so 6.');
+Q('cnt','E',4,'Four friends each shake hands with every other friend exactly once. How many handshakes are there?',['4','6','8','12','16'],1,'A–B, A–C, A–D, B–C, B–D, C–D = 6.');
+Q('word','E',4,'Two apples and one pear weigh 500 g. One apple and one pear weigh 350 g. How much does one apple weigh?',['100 g','125 g','150 g','175 g','200 g'],2,'Compare the two lines: the difference is exactly one apple. 500 − 350 = 150 g.');
+Q('time','E',4,'A month has 30 days and starts on a Saturday. How many Saturdays and Sundays are there in this month together?',['8','9','10','11','12'],2,'Saturdays: 1, 8, 15, 22, 29. Sundays: 2, 9, 16, 23, 30. That is 5 + 5 = 10.');
+Q('logic','E',4,'In a line of kangaroos, Kim is 5th from the left and 8th from the right. How many kangaroos are in the line?',['11','12','13','14','15'],1,'Add 5 + 8 = 13, but Kim is counted twice. 13 − 1 = 12.');
+Q('word','E',4,'A bus has 40 seats. It starts with 35 passengers. At the first stop 12 get off and 7 get on. At the second stop 9 get on. How many seats are empty now?',['0','1','2','3','10'],1,'35 − 12 + 7 = 30. Then 30 + 9 = 39 passengers. 40 − 39 = 1 empty seat.');
+Q('cnt','E',4,'You climb a staircase of 4 steps. Each move you go up 1 or 2 steps. In how many different ways can you reach the top?',['3','4','5','6','8'],2,'Ways to reach step n = ways(n−1) + ways(n−2): 1, 2, 3, 5. Four steps → 5 ways.');
+Q('word','E',4,'A rope 24 m long is cut into pieces 3 m long. How many cuts are needed?',['3','6','7','8','9'],2,'24 ÷ 3 = 8 pieces, but you need one cut fewer than pieces: 7 cuts.');
+/* 5 points */
+Q('logic','E',5,'Ann says: "Bob is lying." Bob says: "Cat is lying." Cat says: "Ann and Bob are both lying." Who tells the truth?',['Only Ann','Only Bob','Only Cat','Ann and Cat','Nobody'],1,'If Ann were truthful, Bob lies, so Cat is truthful, but Cat says Ann lies. Contradiction. So Ann lies → Bob is truthful → Cat lies. Only Bob.');
+Q('num','E',5,'Use each of the digits 1, 2, 3, 4 exactly once to write two 2-digit numbers. What is the largest possible product?',['1242','1292','1302','1312','1332'],3,'Put the big digits in the tens place, then give the smaller units digit to the bigger tens digit... compare 42×31 = 1302 and 41×32 = 1312. The max is 1312.');
+Q('cnt','E',5,'How many squares of ALL sizes can you find on a 3 × 3 board?',['9','10','13','14','16'],3,'1×1: 9, 2×2: 4, 3×3: 1. Total = 14.',grid(3,[]));
+Q('logic','E',5,'In a class of 20 pupils, 12 have a dog, 9 have a cat and 3 have no pet. How many pupils have both a dog and a cat?',['2','3','4','5','6'],2,'17 pupils have at least one pet. 12 + 9 = 21 counts the "both" pupils twice. 21 − 17 = 4.');
+Q('word','E',5,'Five hens laid 36 eggs. The first hen laid twice as many as each of the other four, and the other four laid equal amounts. How many eggs did the first hen lay?',['6','8','10','12','14'],3,'The others lay x each. 2x + 4x = 6x = 36, so x = 6 and the first hen laid 12.');
+Q('word','E',5,'A snail climbs 3 m up a 10 m wall every day and slides back 1 m every night. On which day does it reach the top?',['Day 4','Day 5','Day 6','Day 7','Day 8'],1,'It gains 2 m per day. After 4 days it is at 8 m (after the night). On day 5 it climbs to 11 m ≥ 10 m. It reaches the top on day 5 before sliding.');
+Q('pat','E',5,'One square made of matches needs 4 matches. Two squares in a row need 7, three squares need 10. How many matches do 10 squares in a row need?',['28','30','31','34','40'],2,'Each new square adds 3 matches: 3n + 1. For n = 10: 31.');
+Q('num','E',5,'Which digit can replace * so that the number 5*2 is divisible by 9?',['0','2','4','6','8'],1,'A number is divisible by 9 when its digit sum is. 5 + * + 2 = 7 + *. Only * = 2 gives 9.');
+Q('geo','E',3,'What fraction of the big square is orange?',['1/4','3/8','1/2','5/8','3/4'],1,'There are 16 small squares and 6 are orange. 6/16 = 3/8.',grid(4,[[0,0],[1,0],[1,1],[2,1],[2,2],[3,3]]));
+/* --- Benjamin level (grades 5-6) --- */
+Q('num','B',3,'What is 2026 − 202 − 20 − 2 ?',['1782','1802','1804','1822','1824'],1,'202 + 20 + 2 = 224. 2026 − 224 = 1802.');
+Q('num','B',3,'Which fraction is the biggest?',['1/2','3/5','2/3','3/4','5/8'],3,'As decimals: 0.5, 0.6, 0.67, 0.75, 0.625. The biggest is 3/4.');
+Q('geo','B',3,'A rectangle has area 48 cm² and one side 6 cm long. What is its perimeter?',['14 cm','24 cm','28 cm','32 cm','48 cm'],2,'Other side = 48 ÷ 6 = 8. Perimeter = 2 × (6 + 8) = 28.');
+Q('num','B',3,'What is 25% of 80 plus half of 30?',['30','35','40','45','50'],1,'25% of 80 = 20. Half of 30 = 15. 20 + 15 = 35.');
+Q('num','B',3,'Three consecutive odd numbers add up to 51. What is the largest?',['17','19','21','23','25'],1,'Middle = 51 ÷ 3 = 17. The numbers are 15, 17, 19.');
+Q('time','B',3,'A train leaves at 08:50 and arrives at 11:15. How long is the journey?',['2 h 15 min','2 h 25 min','2 h 35 min','3 h 05 min','3 h 25 min'],1,'08:50 → 11:00 is 2 h 10 min. Plus 15 min = 2 h 25 min.');
+Q('cnt','B',3,'How many two-digit numbers have digits that add up to 5?',['4','5','6','7','8'],1,'14, 23, 32, 41, 50 → 5 numbers (do not forget 50!).');
+Q('num','B',3,'What is the smallest 3-digit number divisible by 7?',['100','101','105','107','112'],2,'7 × 14 = 98, 7 × 15 = 105.');
+Q('geo','B',3,'A square of side 6 cm is cut into 4 equal small squares. What is the perimeter of one small square?',['6 cm','9 cm','12 cm','18 cm','24 cm'],2,'Each small square has side 3 cm. Perimeter = 4 × 3 = 12 cm.');
+Q('geo','B',3,'Two angles of a triangle are 50° and 60°. What is the third angle?',['60°','70°','80°','90°','100°'],1,'Angles in a triangle sum to 180°. 180 − 110 = 70.');
+Q('word','B',4,'A pen and a notebook cost 11 coins together. The notebook costs 7 coins more than the pen. How much does the notebook cost?',['7','8','9','10','11'],2,'Pen = 2, notebook = 9 (2 + 9 = 11, and 9 − 2 = 7). Beware the trap answer "4" for the pen!');
+Q('num','B',4,'The average of 4 numbers is 12. When a fifth number is added, the average becomes 14. What is the fifth number?',['14','18','20','22','26'],3,'Total before: 4 × 12 = 48. Total after: 5 × 14 = 70. Fifth = 70 − 48 = 22.');
+Q('num','B',4,'Two bells ring together at 12:00. One rings every 4 minutes, the other every 6 minutes. After how many minutes do they ring together again?',['10','12','18','24','36'],1,'Find the smallest number in both tables of 4 and 6: 12.');
+Q('geo','B',4,'A 4 × 4 × 4 cube is painted on the outside and cut into 64 small cubes. How many small cubes have exactly TWO painted faces?',['8','16','24','32','48'],2,'They sit on the 12 edges, 2 per edge (not the corners). 12 × 2 = 24.');
+Q('cnt','B',4,'Mia has 3 skirts, 4 tops and 2 hats. How many different outfits (one of each) can she make?',['9','12','18','24','36'],3,'Multiply the choices: 3 × 4 × 2 = 24.');
+Q('num','B',4,'What is 1 + 2 + 3 + … + 20 ?',['190','200','205','210','220'],3,'Pair 1+20, 2+19, … = 10 pairs of 21 = 210.');
+Q('word','B',4,'A farm has chickens and cows. Together they have 20 heads and 56 legs. How many cows are there?',['6','8','10','12','14'],1,'If all 20 were chickens: 40 legs. Each cow adds 2 extra legs. 16 ÷ 2 = 8 cows.');
+Q('logic','B',4,'A drawer holds 5 red, 5 blue and 5 black socks. In the dark, how many socks must you take to be SURE of having a matching pair?',['2','3','4','5','6'],2,'With 3 socks you could have one of each colour. The 4th must match one of them.');
+Q('word','B',4,'A water tank is 1/3 full. After adding 20 litres it is 1/2 full. How many litres does the full tank hold?',['60','100','120','160','200'],2,'1/2 − 1/3 = 1/6 of the tank = 20 L. Whole tank = 6 × 20 = 120 L.');
+Q('num','B',4,'Four different positive whole numbers add up to 20. What is the largest value the biggest of them can have?',['11','12','13','14','17'],3,'Make the other three as small as possible: 1 + 2 + 3 = 6. Then the biggest = 20 − 6 = 14.');
+Q('word','B',5,'Tom is twice as old as Sara. Six years ago Tom was 3 times as old as Sara. How old is Tom now?',['18','20','24','28','30'],2,'Try Tom = 24, Sara = 12. Six years ago: 18 and 6, and 18 = 3 × 6 ✓.');
+Q('cnt','B',5,'How many squares of ALL sizes are on a 4 × 4 board?',['16','20','25','30','36'],3,'1×1: 16, 2×2: 9, 3×3: 4, 4×4: 1. Total = 30.',grid(4,[]));
+Q('cnt','B',5,'How many whole numbers from 1 to 100 contain the digit 7 at least once?',['18','19','20','21','22'],1,'Ones digit 7: 10 numbers. Tens digit 7 (70–79): 10 numbers. 77 is counted twice → 19.');
+Q('num','B',5,'What is the last digit of 7 × 7 × 7 × 7 × 7 (five sevens)?',['1','3','5','7','9'],3,'Last digits cycle: 7, 9, 3, 1, 7, … The 5th is 7.');
+Q('cnt','B',5,'How many 3-digit numbers have digits that add up to 25?',['3','4','6','9','10'],2,'The max digit sum is 27, so the "missing" 2 is shared: 997, 979, 799, 988, 898, 889 → 6.');
+Q('cnt','B',5,'How many 3-digit numbers have digits that add up to 3?',['4','5','6','7','10'],2,'102, 111, 120, 201, 210, 300 → 6.');
+/* ---------- STATE ---------- */
+const XPB={3:10,4:15,5:25},SPD={3:20,4:30,5:45};
+const TITLES=['Joey','Little Hopper','Jumper','Bouncer','Sprinter','Brain Boxer','Champion','Kangaroo Master'];
+const def=()=>({name:'',xp:0,best:0,done:{},wrong:[],mocks:[],grade:'ALL',plan:{},fixed:0});
+let st=def();try{const j=JSON.parse(localStorage.getItem('kg1'));if(j)st=Object.assign(def(),j)}catch(e){}
+const save=()=>{try{localStorage.setItem('kg1',JSON.stringify(st))}catch(e){}};
+const lvOf=x=>Math.floor((1+Math.sqrt(1+x/12.5))/2),need=L=>50*L*(L-1);
+let ui={view:'home',s:null,m:null,streak:0};
+const $=s=>document.querySelector(s),app=$('#app');
+const pool=()=>RAW.filter(q=>st.grade=='ALL'||q.lv==st.grade);
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function head(){const L=lvOf(st.xp),a=need(L),b=need(L+1);$('#sLv').textContent='Lv '+L+' · '+TITLES[Math.min(L-1,TITLES.length-1)];$('#sXp').textContent='⭐ '+st.xp+' XP';$('#sSt').textContent='🔥 '+ui.streak;$('#xpbar').style.width=Math.min(100,(st.xp-a)/(b-a)*100)+'%'}
+function toast(t){const d=document.createElement('div');d.textContent=t;d.setAttribute('style','position:fixed;left:50%;top:80px;transform:translateX(-50%);background:var(--xp);color:#fff;padding:10px 18px;border-radius:20px;font-weight:800;z-index:20;box-shadow:0 6px 20px #0004');document.body.appendChild(d);setTimeout(()=>d.remove(),1800)}
+function addXP(n){const L0=lvOf(st.xp);st.xp+=n;const L=lvOf(st.xp);if(L>L0)toast('🎉 Level up! Lv '+L+' — '+TITLES[Math.min(L-1,TITLES.length-1)]);save();head()}
+/* ---------- NAV ---------- */
+const TABS=[['home','🏠 Plan'],['practice','🎯 Practice'],['mock','📝 Mock test'],['tips','💡 Tricks'],['review','🔁 Mistakes'],['champ','🏆 Champions'],['badges','🏅 Progress']];
+function nav(){$('#nav').innerHTML=TABS.map(t=>'<button data-v="'+t[0]+'" class="'+(ui.view==t[0]?'on':'')+'">'+t[1]+(t[0]=='review'&&st.wrong.length?' ('+st.wrong.length+')':'')+'</button>').join('')}
+function go(v){ui.rs=false;ui.view=v;ui.s=null;render()}
+</script>
+<style>
+.q{font-size:19px;white-space:pre-line;margin:6px 0 10px}.qx{margin:6px 0;color:var(--ink)}
+.opts{display:grid;gap:8px;margin-top:10px}
+.opt{display:flex;gap:10px;align-items:center;text-align:left;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;font-size:17px;width:100%}
+.opt b{background:var(--soft);border-radius:8px;min-width:28px;text-align:center;padding:2px 0}
+.opt:hover:not(:disabled){border-color:var(--acc2)}.opt.sel{border-color:var(--acc2);background:var(--soft)}
+.opt.ok{border-color:var(--ok);background:#1f9d5522}.opt.no{border-color:var(--bad);background:#d6454522}.opt.hid{opacity:.25;text-decoration:line-through}
+.fb{margin-top:12px;padding:12px;border-radius:12px;background:var(--soft)}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:6px;margin:10px 0}
+.pal button{border:2px solid var(--line);border-radius:8px;background:var(--card);padding:6px 0;font-weight:700}.pal .a{background:var(--acc2);color:#fff;border-color:var(--acc2)}.pal .c{outline:3px solid var(--acc)}
+.big{font-size:44px;font-weight:900;color:var(--xp)}
+details{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0}summary{cursor:pointer;font-weight:700}
+.badge{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;border:2px solid var(--line)}.badge.off{opacity:.4;filter:grayscale(1)}.badge span{font-size:28px}
+ul.t{padding-left:20px;margin:6px 0}ul.t li{margin:5px 0}
+</style>
+<script>
+/* ---------- VIEWS ---------- */
+function gradeSel(){return '<div class="row"><span class="muted">Level:</span>'+[['E','Grades 3–4 (Écolier)'],['B','Grade 5–6 (Benjamin)'],['ALL','Everything']].map(g=>'<button class="btn '+(st.grade==g[0]?'':'alt')+'" data-grade="'+g[0]+'">'+g[1]+'</button>').join('')+'</div>'}
+function topicStats(t){const p=pool().filter(q=>q.t==t);const ok=p.filter(q=>st.done[q.id]&&st.done[q.id].ok).length;return{n:p.length,ok}}
+function vHome(){
+ const steps=[['tips','Read the Tricks page (10 min) — it is where most points hide.'],['warm','Warm-up: do a "Warm-up 3-points" round.'],['drill','Drill your 3 weakest topics (one round each).'],['quick','Take a Quick mock test (12 questions, 30 min).'],['rev','Fix your mistakes on the Mistakes page.'],['full','Full mock test (24 questions, 75 min) — then relax and go to bed early! 😴']];
+ const done=steps.filter(s=>st.plan[s[0]]).length;
+ return '<div class="card"><h2>Welcome, future Kangaroo! 🦘</h2><p>Kangaroo papers are <b>multiple choice (A–E)</b> with <b>3-, 4- and 5-point</b> questions, <b>no calculator</b>, and a wrong answer costs ¼ of its points. The tasks here are <b>original puzzles in the same style</b> as past Écolier (grades 3–4) / Benjamin (5–6) papers. Every correct answer gives <b>XP</b>.</p>'+gradeSel()+'</div>'+
+ '<div class="card" style="border-color:var(--acc)"><h3>📣 Info from kangaroo.com.ua</h3><ul class="t"><li>The <b>All-Ukrainian stage is 11–13 December 2026</b>, <b>online</b>, for grades 2–6. Each grade gets its own paper.</li><li>You can take part even without prior registration. Be ready with a quiet place and a sheet of paper for drawing and notes.</li><li>Last year’s results for the top certificate began at about <b>83 points (grade 3), 72 (grade 4), 78 (grade 5)</b> on that year’s scale: use it only as a rough guide; read the rules shown at the start of your paper.</li><li>All past tasks, answers and scoring are in the <a href="https://kangaroo.com.ua/index.php?r=pages/view&alias=archive" target="_blank" rel="noopener">official task archive</a> (first stage = “Перший етап”, pick your grade). Do one or two old papers after this trainer.</li></ul><p class="muted">The tasks of the contest belong to the Kangaroo association, so this trainer uses new tasks I wrote in the same style, not copies.</p></div>'+
+ '<div class="card plan"><h2>Your 1-day plan <span class="chip">'+done+'/'+steps.length+'</span></h2>'+steps.map(s=>'<label><input type="checkbox" data-plan="'+s[0]+'" '+(st.plan[s[0]]?'checked':'')+'><span>'+s[1]+'</span></label>').join('')+'</div>'+
+ '<div class="card"><h3>⭐ How XP works</h3><ul class="t"><li>Correct answer: <b>10 XP</b> (3-pt), <b>15 XP</b> (4-pt), <b>25 XP</b> (5-pt).</li><li><b>Streak bonus:</b> +2 XP for every answer in a row (up to +10).</li><li><b>Speed bonus:</b> +5 XP if you answer fast.</li><li>Fixing an old mistake: <b>+5 XP</b>. Repeating a solved question gives half XP.</li><li>Using the <b>50:50 helper</b> halves the XP — but it is training, so use it when stuck!</li><li>Mock test: XP = points earned × 3 + 20 for finishing.</li></ul></div>'+
+ '<div class="card"><h3>📄 More real past papers</h3><p class="muted">Do one or two under a timer after this trainer.</p><ul class="t"><li><a href="https://kangaroo.com.ua/index.php?r=pages/view&alias=archive" target="_blank" rel="noopener">Ukrainian Kangaroo archive (kangaroo.com.ua)</a></li><li><a href="https://www.matematica.pt/en/useful/kangaroo-questions.php" target="_blank" rel="noopener">Past papers 2009–now with solutions (Écolier = grades 3–4, Benjamin = 5–6)</a></li><li><a href="https://www.matematica.pt/en/docs/kangaroo/enunciados/2025/2025_Ecolier.pdf" target="_blank" rel="noopener">Écolier 2025 paper (PDF)</a></li><li><a href="https://www.mentalup.co/img/blog/kangaroo-questions/2022_Grade-3-4.pdf" target="_blank" rel="noopener">Grades 3–4, 2022 (PDF)</a></li></ul></div>'}
+function vPractice(){
+ const cards=Object.keys(TOPICS).map(t=>{const s=topicStats(t);return '<button class="topic" data-topic="'+t+'"><span class="e">'+TOPICS[t][0]+'</span><b>'+TOPICS[t][1]+'</b><span class="muted">'+s.ok+' / '+s.n+' solved</span><div class="mini"><i style="width:'+(s.n?s.ok/s.n*100:0)+'%"></i></div></button>'}).join('');
+ return '<div class="card"><h2>Practice 🎯</h2>'+gradeSel()+'<p class="muted">Each round has up to 10 questions. New and previously missed questions come first.</p></div>'+
+ '<div class="card"><h3>Quick starts</h3><div class="row"><button class="btn" data-mode="warm">🌱 Warm-up (3-point)</button><button class="btn blue" data-mode="mixed">🎲 Mixed round</button><button class="btn" data-mode="hard">🔥 Challenge (5-point)</button></div></div>'+
+ '<div class="card"><h3>By topic</h3><div class="grid">'+cards+'</div></div>'}
+function startSession(title,qs,key){if(!qs.length){toast('Nothing here yet!');return}ui.s={title,qs,i:0,right:0,gain:0,picked:null,hid:[],t0:Date.now(),streak:0,key};ui.view='play';if(key)st.plan[key]=st.plan[key]||false;render()}
+function pick(filter,n,key){let p=pool().filter(filter);const seen=q=>st.done[q.id];const w=p.filter(q=>st.wrong.includes(q.id)),nw=p.filter(q=>!seen(q)),rest=p.filter(q=>seen(q)&&!st.wrong.includes(q.id));return shuf(w).concat(shuf(nw),shuf(rest)).slice(0,n)}
+function vPlay(){
+ const s=ui.s;if(s.i>=s.qs.length){const pct=Math.round(s.right/s.qs.length*100);
+  return '<div class="card" style="text-align:center"><div class="big">+'+s.gain+' XP</div><h2>'+(pct>=80?'Fantastic! 🏆':pct>=50?'Good jumping! 🦘':'Keep hopping! 💪')+'</h2><p>'+s.right+' of '+s.qs.length+' correct ('+pct+'%). Mistakes were saved on the Mistakes page.</p><div class="row" style="justify-content:center"><button class="btn" data-act="again">Another round</button><button class="btn alt" data-v="review">Go to mistakes</button><button class="btn alt" data-v="practice">Back</button></div></div>'}
+ const q=s.qs[s.i],L='ABCDE';
+ let h='<div class="card"><div class="row"><span class="chip">'+s.title+' · '+(s.i+1)+'/'+s.qs.length+'</span><span class="chip p'+q.p+'">'+q.p+' points · '+XPB[q.p]+' XP</span><span class="chip">'+TOPICS[q.t][0]+' '+TOPICS[q.t][1]+'</span></div><div class="q">'+q.q+'</div>'+(q.x?'<div class="qx">'+q.x+'</div>':'')+'<div class="opts">';
+ q.o.forEach((o,i)=>{let c='opt';if(s.hid.includes(i))c+=' hid';if(s.picked!=null){if(i==q.a)c+=' ok';else if(i==s.picked)c+=' no'}h+='<button class="'+c+'" data-ans="'+i+'" '+(s.picked!=null||s.hid.includes(i)?'disabled':'')+'><b>'+L[i]+'</b><span>'+o+'</span></button>'});
+ h+='</div>';
+ if(s.picked==null)h+='<div class="row" style="margin-top:12px"><button class="btn alt" data-act="fifty" '+(s.hid.length?'disabled':'')+'>✂️ 50:50 (half XP)</button><span class="muted">Tip: keys A–E also work.</span></div>';
+ else{const ok=s.picked==q.a;h+='<div class="fb"><b>'+(ok?'✅ Correct! '+s.last:'❌ Not this time. The answer is '+L[q.a]+'.')+'</b><p style="margin:.5em 0 0">'+q.e+'</p></div><div style="margin-top:12px"><button class="btn" data-act="next">'+(s.i+1<s.qs.length?'Next →':'Finish ✔')+'</button></div>'}
+ return h+'</div>'}
+function answer(i){const s=ui.s,q=s.qs[s.i];if(s.picked!=null||s.hid.includes(i))return;s.picked=i;const ok=i==q.a,d=st.done[q.id]||{ok:false,n:0},secs=(Date.now()-s.t0)/1000;
+ if(ok){let x=XPB[q.p];if(d.ok)x=Math.round(x/2);if(s.hid.length)x=Math.round(x/2);const sb=Math.min(s.streak,5)*2;x+=sb;let tag='+'+x+' XP';if(secs<SPD[q.p]&&!s.hid.length){x+=5;tag='+'+x+' XP ⚡'}
+  if(st.wrong.includes(q.id)){x+=5;st.fixed++;st.wrong=st.wrong.filter(z=>z!=q.id);tag+=' (+5 mistake fixed)'}
+  s.streak++;s.right++;s.gain+=x;s.last=tag+(sb?' 🔥x'+s.streak:'');ui.streak=Math.max(ui.streak,s.streak);st.best=Math.max(st.best,s.streak);addXP(x)}
+ else{s.streak=0;if(!st.wrong.includes(q.id))st.wrong.push(q.id)}
+ st.done[q.id]={ok:ok||d.ok,n:d.n+1};save();nav();render()}
+function vMock(){
+ const m=ui.m;
+ if(!m){
+  const best=st.mocks.length?Math.max.apply(null,st.mocks.map(x=>x.score)):null;
+  return '<div class="card"><h2>Mock test 📝</h2><p>Kangaroo-style scoring: <b>correct</b> = +3/+4/+5 points, <b>wrong</b> = −¼ of the question’s points, <b>blank</b> = 0. Starting points and the number of tasks differ by country and year, so this is a practice scale. Answer easy ones first, and come back to the hard ones.</p>'+gradeSel()+'<div class="row" style="margin-top:12px"><button class="btn" data-act="mock12">⚡ Quick: 12 questions · 30 min</button><button class="btn blue" data-act="mock24">🏁 Full: 24 questions · 75 min</button></div>'+(best!=null?'<p class="muted">Best score so far: <b>'+best+'</b> · tests taken: '+st.mocks.length+'</p>':'')+'<p class="muted">If the level has fewer questions than needed, the test reuses the nearest points tier. Tip: use Practice first, then do the mock without hints.</p></div>'}
+ if(m.finished)return vMockRes();
+ const q=m.qs[m.i],L='ABCDE',ans=m.ans;
+ let h='<div class="card"><div class="row"><span class="chip">Question '+(m.i+1)+'/'+m.qs.length+'</span><span class="chip p'+q.p+'">'+q.p+' points</span><span class="chip" style="margin-left:auto">⏱ <span id="tm"></span></span></div><div class="q">'+q.q+'</div>'+(q.x?'<div class="qx">'+q.x+'</div>':'')+'<div class="opts">';
+ q.o.forEach((o,i)=>{h+='<button class="opt '+(ans[m.i]===i?'sel':'')+'" data-mans="'+i+'"><b>'+L[i]+'</b><span>'+o+'</span></button>'});
+ h+='</div><div class="row" style="margin-top:12px"><button class="btn alt" data-act="mprev" '+(m.i==0?'disabled':'')+'>← Back</button><button class="btn alt" data-act="mclear">Clear answer</button><button class="btn alt" data-act="mnext" '+(m.i==m.qs.length-1?'disabled':'')+'>Next →</button></div></div><div class="card"><div class="pal">'+m.qs.map((z,i)=>'<button data-mgo="'+i+'" class="'+(ans[i]!=null?'a ':'')+(i==m.i?'c':'')+'">'+(i+1)+'</button>').join('')+'</div>'+(m.ask?'<b>Finish the test and see your score?</b> <span class="muted">Blank: '+(m.qs.length-Object.keys(ans).length)+'</span><div class="row" style="margin-top:8px"><button class="btn" data-act="mfinish2">Yes, finish</button><button class="btn alt" data-act="mcancel">Keep going</button></div>':'<button class="btn" data-act="mfinish">Finish test ✔ ('+Object.keys(ans).length+'/'+m.qs.length+' answered)</button>')+'</div>';
+ return h}
+function buildMock(n){let p=pool(),per=n/3,qs=[];[3,4,5].forEach(pt=>{let a=shuf(p.filter(q=>q.p==pt));if(a.length<per){a=a.concat(shuf(p.filter(q=>q.p!=pt&&Math.abs(q.p-pt)==1&&!a.includes(q))))}qs=qs.concat(a.slice(0,per))});
+ const mins=n==24?75:30;ui.m={qs,ans:{},i:0,end:Date.now()+mins*60000,mins,finished:false};st.plan[n==24?'full':'quick']=st.plan[n==24?'full':'quick']||false;tick();render()}
+let timer=null;function tick(){clearInterval(timer);timer=setInterval(()=>{const m=ui.m;if(!m||m.finished){clearInterval(timer);return}const r=Math.max(0,m.end-Date.now()),e=$('#tm');if(e)e.textContent=Math.floor(r/60000)+':'+String(Math.floor(r/1000)%60).padStart(2,'0');if(r<=0){finishMock()}},500)}
+function finishMock(){const m=ui.m;if(!m||m.finished)return;clearInterval(timer);m.finished=true;let sc=m.qs.length==24?24:12,ok=0,bad=0;m.qs.forEach((q,i)=>{const a=m.ans[i];if(a==null)return;if(a==q.a){sc+=q.p;ok++}else{sc-=q.p/4;bad++;if(!st.wrong.includes(q.id))st.wrong.push(q.id)}});
+ const max=m.qs.reduce((a,q)=>a+q.p,0)+(m.qs.length==24?24:12);m.res={sc,ok,bad,max};const xp=Math.max(0,Math.round(sc))*3+20;m.res.xp=xp;st.mocks.push({score:sc,max,d:Date.now(),name:st.name||''});m.qs.forEach((q,i)=>{if(m.ans[i]==q.a){const d=st.done[q.id]||{n:0};st.done[q.id]={ok:true,n:d.n+1}}});addXP(xp);save();nav();render()}
+function vMockRes(){const m=ui.m,r=m.res,L='ABCDE';return '<div class="card" style="text-align:center"><div class="big">'+r.sc+' / '+r.max+'</div><h2>'+(r.sc/r.max>=.75?'Kangaroo champion! 🏆':r.sc/r.max>=.5?'Strong result! 🦘':'Good practice run! 💪')+'</h2><p>✅ '+r.ok+' correct · ❌ '+r.bad+' wrong · ⬜ '+(m.qs.length-r.ok-r.bad)+' blank · <b>+'+r.xp+' XP</b></p><div class="row" style="justify-content:center"><button class="btn" data-act="mockreset">New test</button><button class="btn alt" data-v="review">Mistakes</button></div></div><div class="card"><h3>Answers</h3>'+m.qs.map((q,i)=>{const a=m.ans[i],ok=a==q.a;return '<details><summary>'+(a==null?'⬜':ok?'✅':'❌')+' Q'+(i+1)+' · '+q.p+'pt — your answer: '+(a==null?'—':L[a])+', correct: '+L[q.a]+'</summary><div class="q" style="font-size:16px">'+q.q+'</div>'+(q.x?'<div class="qx">'+q.x+'</div>':'')+'<p>'+q.e+'</p></details>'}).join('')+'</div>'}
+function vTips(){st.plan.tips=true;save();return '<div class="card"><h2>Contest strategy 🧭</h2><ul class="t"><li><b>Easy first.</b> Do all 3-point questions, then 4, then 5. Do not get stuck: mark and move on.</li><li><b>Read twice,</b> underline the question word: "how many <i>more</i>", "which is <i>not</i>", "<i>at least</i>".</li><li><b>Guessing math:</b> a wrong answer costs ¼ of the points. Pure guess among 5 options is break-even; but if you cross out even <b>1–2 options</b> guessing pays off.</li><li><b>Test the answers.</b> With 5 options, plug each into the story. Often faster than algebra.</li><li><b>Draw it.</b> Sketch lines, boxes, calendars, number lines. Pictures catch traps.</li><li><b>Check units</b> (cm vs m, minutes vs hours) and what the answer asks (side vs perimeter vs area).</li><li><b>Last 5 minutes:</b> make sure every answer is copied to the answer sheet correctly.</li></ul></div>'+
+ '<div class="card"><h2>Trick cards 🃏</h2><div class="grid">'+[
+ ['⏰ Calendar & clock','Days repeat every <b>7</b>: use remainders. 10 days later = 3 days later. Minutes: go to the next full hour first.'],
+ ['🪜 Fence-post','Pieces vs cuts: <b>cuts = pieces − 1</b>. Posts vs gaps: posts = gaps + 1. Two people counted in a line: left + right − 1.'],
+ ['⚖️ Compare two lines','If two statements differ by one thing, the difference of totals is that thing. (2A+P) − (A+P) = A.'],
+ ['🐔 Heads & legs','Pretend all are the 2-legged ones, then every swap adds extra legs. Or guess-and-check smartly.'],
+ ['🔢 Consecutive numbers','Sum of n consecutive numbers ÷ n = the middle number. 1+2+…+n = n(n+1)/2 → pair first with last.'],
+ ['✖️ Counting choices','Independent choices multiply: 3 tops × 4 skirts = 12. Handshakes among n people = n(n−1)/2.'],
+ ['🟦 Squares on a grid','1×1 + 2×2 + 3×3 … squares: on 3×3 → 9+4+1 = 14; on 4×4 → 16+9+4+1 = 30.'],
+ ['🎲 Digit sums','Divisible by 3 or 9 ⇔ digit sum divisible by 3 or 9. Last digits of powers repeat in a cycle.'],
+ ['🧠 Logic puzzles','Assume one statement is true and follow the chain. A contradiction means the assumption was wrong.'],
+ ['🧊 Painted cubes','Corners: 3 faces. Edges (not corners): 2 faces. Face centres: 1 face. Inside: 0 faces.'],
+ ['🔁 Patterns','Write the differences between terms. If they grow by 1, add 1 more each time. For shape cycles use remainder ÷ cycle length.'],
+ ['➗ Parts & ratios','"3 times as many" = 3 parts vs 1 part. Total ÷ total parts = one part.']
+ ].map(c=>'<div class="topic" style="cursor:default"><b>'+c[0]+'</b><span class="muted" style="color:var(--ink)">'+c[1]+'</span></div>').join('')+'</div></div>'}
+function vReview(){const w=st.wrong.map(i=>RAW[i]).filter(Boolean);
+ return '<div class="card"><h2>Mistakes 🔁</h2><p>'+(w.length?'You have <b>'+w.length+'</b> questions to fix. Solve each one correctly to remove it and earn <b>+5 bonus XP</b>.':'No mistakes saved yet. Nice! Go practise and come back.')+'</p>'+(w.length?'<button class="btn" data-act="fix">Fix my mistakes</button>':'')+'</div>'+(w.length?'<div class="card">'+w.slice(0,20).map(q=>'<details><summary>'+TOPICS[q.t][0]+' '+q.q.slice(0,70)+(q.q.length>70?'…':'')+'</summary><p>'+q.e+'</p></details>').join('')+'</div>':'')}
+function vBadges(){const tot=Object.values(st.done).filter(d=>d.ok).length;const topM=Object.keys(TOPICS).some(t=>{const p=RAW.filter(q=>q.t==t),k=p.filter(q=>st.done[q.id]&&st.done[q.id].ok).length;return p.length>=4&&k/p.length>=.8});
+ const B=[['🌱','First hop','Solve 1 question',tot>=1],['🐾','Ten jumps','Solve 10 different questions',tot>=10],['🔥','Hot streak','Get 5 correct in a row',st.best>=5],['⚡','Lightning','Get 10 correct in a row',st.best>=10],['🧩','Topic master','Solve 80% of any topic',topM],['📝','Mock finisher','Complete a mock test',st.mocks.length>=1],['🛠️','Mistake fixer','Fix 5 mistakes',st.fixed>=5],['🚀','Level 5','Reach level 5',lvOf(st.xp)>=5],['🏆','Half the bank','Solve '+Math.round(RAW.length/2)+' different questions',tot>=RAW.length/2]];
+ return '<div class="card"><h2>Your progress 🏅</h2><p>Level <b>'+lvOf(st.xp)+'</b> · '+st.xp+' XP · solved <b>'+tot+'/'+RAW.length+'</b> different questions · best streak <b>'+st.best+'</b></p><div class="grid">'+B.map(b=>'<div class="badge '+(b[3]?'':'off')+'"><span>'+b[0]+'</span><div><b>'+b[1]+'</b><div class="muted">'+b[2]+'</div></div></div>').join('')+'</div></div><div class="card"><h3>Topics</h3>'+Object.keys(TOPICS).map(t=>{const s=topicStats(t);return '<div>'+TOPICS[t][0]+' '+TOPICS[t][1]+' <span class="muted">'+s.ok+'/'+s.n+'</span><div class="mini"><i style="width:'+(s.n?s.ok/s.n*100:0)+'%"></i></div></div>'}).join('')+'<p><button class="btn alt" data-act="reset">'+(ui.rs?'Really reset? Press again':'Reset all progress')+'</button></p></div>'}
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function vChamp(){
+ const L=lvOf(st.xp),idx=Math.min(L-1,TITLES.length-1),tot=Object.values(st.done).filter(d=>d.ok).length;
+ const top=st.mocks.slice().sort((a,b)=>b.score-a.score).slice(0,5);
+ const nextI=TITLES.findIndex((t,i)=>L<i+1),nx=nextI<0?null:need(nextI+1)-st.xp;
+ const ladder=TITLES.map((t,i)=>{const r=L>=i+1;return '<div class="badge '+(r?'':'off')+'"><span>'+(i==TITLES.length-1?'👑':i>=5?'🏆':i>=3?'🥈':'🦘')+'</span><div><b>'+t+'</b><div class="muted">'+'Lv '+(i+1)+' · '+need(i+1)+' XP'+(i==idx?' · '+'you are here':'')+'</div></div></div>'}).join('');
+ return '<div class="card" style="text-align:center"><div style="font-size:54px">'+(idx>=5?'🏆':'🦘')+'</div><h2 style="margin:.1em 0">'+(st.name?esc(st.name)+' — ':'')+TITLES[idx]+'</h2><p class="muted">'+'Lv '+L+' · '+st.xp+' XP · '+(nx==null?'top title reached! 👑':'to the next title: '+nx+' XP → '+TITLES[nextI])+'</p><div class="row" style="justify-content:center"><label class="muted">'+'Name:'+' <input id="pname" value="'+esc(st.name||'')+'" maxlength="20" style="font:inherit;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink)"></label></div></div>'+
+ '<div class="card"><h3>'+'Your records'+'</h3><div class="grid"><div class="topic" style="cursor:default"><span class="e">🔥</span><b>'+st.best+'</b><span class="muted">'+'best streak'+'</span></div><div class="topic" style="cursor:default"><span class="e">✅</span><b>'+tot+' / '+RAW.length+'</b><span class="muted">'+'tasks solved'+'</span></div><div class="topic" style="cursor:default"><span class="e">📝</span><b>'+(top.length?top[0].score+' / '+top[0].max:'—')+'</b><span class="muted">'+'best mock test'+'</span></div><div class="topic" style="cursor:default"><span class="e">🛠️</span><b>'+st.fixed+'</b><span class="muted">'+'mistakes fixed'+'</span></div></div></div>'+
+ '<div class="card"><h3>'+'🏅 Best mock tests'+'</h3>'+(top.length?'<table style="width:100%;border-collapse:collapse">'+top.map((m,i)=>'<tr style="border-bottom:1px dashed var(--line)"><td style="padding:8px 4px;font-size:22px">'+['🥇','🥈','🥉','4','5'][i]+'</td><td><b>'+m.score+' / '+m.max+'</b> <span class="muted">('+Math.round(m.score/m.max*100)+'%)</span></td><td class="muted">'+esc(m.name||'')+'</td><td class="muted" style="text-align:right">'+new Date(m.d).toLocaleDateString('en-GB')+'</td></tr>').join('')+'</table>':'<p class="muted">'+'No mock test yet. Take one to enter the champions table!'+'</p><button class="btn" data-v="mock">'+'Take a mock test'+'</button>')+'</div>'+
+ '<div class="card"><h3>'+'🪜 Title ladder'+'</h3><div class="grid">'+ladder+'</div></div>'}
+function render(){nav();head();const v=ui.view;app.innerHTML=v=='home'?vHome():v=='practice'?vPractice():v=='play'?vPlay():v=='mock'?vMock():v=='tips'?vTips():v=='review'?vReview():v=='champ'?vChamp():vBadges();if(ui.s&&v=='play')ui.s.t0=ui.s.t0||Date.now();if(v=='mock'&&ui.m&&!ui.m.finished)tick()}
+/* ---------- EVENTS ---------- */
+document.addEventListener('click',e=>{const t=e.target.closest('button,input');if(!t)return;const d=t.dataset;
+ if(t.dataset.plan){st.plan[d.plan]=t.checked;save();render();return}
+ if(d.v){go(d.v);return}
+ if(d.grade){st.grade=d.grade;save();render();return}
+ if(d.topic){startSession(TOPICS[d.topic][1],pick(q=>q.t==d.topic,10),'drill');st.plan.drill=true;save();return}
+ if(d.mode){if(d.mode=='warm'){startSession('Warm-up',pick(q=>q.p==3,10));st.plan.warm=true}else if(d.mode=='hard')startSession('Challenge',pick(q=>q.p==5,10));else startSession('Mixed',pick(q=>true,10));save();return}
+ if(d.ans!=null){answer(+d.ans);return}
+ if(d.mans!=null){ui.m.ans[ui.m.i]=+d.mans;render();return}
+ if(d.mgo!=null){ui.m.i=+d.mgo;render();return}
+ switch(d.act){
+  case'fifty':{const s=ui.s,q=s.qs[s.i];if(s.picked!=null||s.hid.length)return;s.hid=shuf([0,1,2,3,4].filter(i=>i!=q.a)).slice(0,2);render();break}
+  case'next':ui.s.i++;ui.s.picked=null;ui.s.hid=[];ui.s.t0=Date.now();render();break;
+  case'again':startSession(ui.s.title,pick(()=>true,10));break;
+  case'mock12':buildMock(12);break;case'mock24':buildMock(24);break;
+  case'mprev':ui.m.i--;render();break;case'mnext':ui.m.i++;render();break;
+  case'mclear':delete ui.m.ans[ui.m.i];render();break;
+  case'mfinish':ui.m.ask=true;render();break;case'mfinish2':finishMock();break;case'mcancel':ui.m.ask=false;render();break;
+  case'mockreset':ui.m=null;render();break;
+  case'fix':startSession('Fix mistakes',st.wrong.map(i=>RAW[i]).filter(Boolean).slice(0,10));st.plan.rev=true;save();break;
+  case'reset':if(ui.rs){ui.rs=false;st=def();ui.streak=0;save();render()}else{ui.rs=true;render()}break}});
+document.addEventListener('input',e=>{if(e.target.id=='pname'){st.name=e.target.value.slice(0,20);save()}});
+document.addEventListener('keydown',e=>{const s=ui.s;if(ui.view!='play'||!s||s.i>=s.qs.length)return;const k=e.key.toUpperCase();if(s.picked==null&&'ABCDE'.includes(k)&&k.length==1)answer('ABCDE'.indexOf(k));else if(s.picked!=null&&(e.key=='Enter'||e.key==' ')){e.preventDefault();s.i++;s.picked=null;s.hid=[];s.t0=Date.now();render()}});
+render();
+</script>
+</body>
+</html>
